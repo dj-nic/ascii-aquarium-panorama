@@ -1,0 +1,99 @@
+import json
+import queue
+import socket
+import tempfile
+import threading
+import unittest
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import patch
+
+import wall
+import online
+import schedule
+
+
+class PanoramaTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+
+    def test_positions(self):
+        path = self.directory/"row"
+        row = wall.Row(path,0)
+        row.join("A",1)
+        row.join("B",2)
+        row.leave("A",3)
+        row.join("C",4)
+        self.assertIsNone(row.snapshot(122.99)[0])
+        row.join("A",122.99)
+        self.assertEqual(row.order,["A","B","C"])
+        row.leave("A",124)
+        self.assertEqual(len(row.snapshot(244)),2)
+        row.join("A",245)
+        self.assertEqual(row.order,["B","C","A"])
+        reboot = wall.Row(path,300)
+        reboot.join("C",301)
+        reboot.join("B",302)
+        self.assertEqual(reboot.order,row.order)
+        self.assertEqual(len(reboot.snapshot(420)),2)
+
+    def test_stream(self):
+        row = wall.Row(self.directory/"row",0)
+        key = b"demo"
+        sender,receiver = socket.socketpair()
+        receiver.settimeout(4)
+        server = threading.Thread(target=wall.publish,args=(sender,"A",key,row),daemon=True)
+        server.start()
+        secret = wall.session(receiver,key,False)
+        frames = queue.Queue(1)
+        def consume():
+            try:
+                wall.follow(receiver,secret,frames)
+            except OSError:
+                pass
+        wall.daemon(consume)
+        for i in range(120):
+            frame = bytes([i,93])*(wall.SIZE//2)
+            deadline = wall.MONO()+2
+            while not row.snapshot(wall.MONO()):
+                if wall.MONO()>deadline:
+                    self.fail("Anmeldung")
+            row.active["A"].put((wall.MONO(),2,90,frame))
+            stamp,cmd,remaining,payload = frames.get(timeout=3)
+            self.assertEqual(remaining,90)
+            self.assertEqual((cmd,payload),(2,frame))
+            self.assertLess(abs(stamp-wall.MONO()),0.2)
+        receiver.shutdown(socket.SHUT_RDWR)
+        receiver.close()
+        server.join(5)
+        self.assertFalse(server.is_alive())
+
+    def test_calendar(self):
+        (self.directory/"bundesland").write_text("NI")
+        (self.directory/"ruhetage.txt").write_text("2026-12-17")
+        with patch.object(schedule,"CONFIG",self.directory):
+            plan=schedule.Schedule()
+        for when,action in [
+            ("12-15 07:29",1),("12-15 07:30",2),("12-15 12:00",3),
+            ("12-15 12:01",2),("12-15 16:00",1),("12-17 10:00",1),
+            ("12-19 10:00",1),("12-25 10:00",1),("10-31 10:00",1),
+            ("06-04 10:00",2)]:
+            now=datetime.fromisoformat("2026-"+when)
+            self.assertEqual(plan.action(now),action,when)
+        with patch.object(schedule,"SYNC",self.directory/"missing"):
+            self.assertEqual(plan.get(),({},0))
+        slots=[online.due(datetime(2026,12,15,h,m),True) for h in range(24) for m in range(60)]
+        self.assertEqual(sum(a for a,b in slots),9)
+        self.assertEqual(sum(b for a,b in slots),8)
+        self.assertEqual(sum(a or b for a,b in slots),13)
+
+    def test_seams(self):
+        whole = bytes(i%251 for i in range(3*wall.SIZE))
+        pieces=[wall.tile(whole,3,i) for i in range(3)]
+        self.assertEqual(b"".join(tile[j:j+240] for j in range(0,wall.SIZE,240) for tile in pieces),whole)
+
+
+if __name__=="__main__":
+    unittest.main()

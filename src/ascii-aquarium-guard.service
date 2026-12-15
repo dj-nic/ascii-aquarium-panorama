@@ -1,0 +1,6 @@
+[Unit]
+Description=Samsung Aktivität bei eingeschaltetem TV
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ascii-aquarium-tv guard

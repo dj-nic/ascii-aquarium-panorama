@@ -1,0 +1,26 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Panorama · Vorschau</title>
+<style>body{background:#101820;color:#e3edf6;font:16px system-ui;margin:4vw}select,button{background:#223746;color:inherit;padding:9px;border-radius:6px;border:1px solid #547485;font:inherit;margin:5px}main{display:flex;gap:4px;margin:32px 0}canvas{min-width:0;flex:1;background:black;aspect-ratio:16/9}small{color:#b3c6d4}</style>
+<h2>ASCIIQuarium · Vorschau</h2>
+<label>Bildschirme <select id="n"><option>1<option selected>2<option>3<option>4<option>5<option>6<option>7<option>8</select></label>
+<select id="hour"><option value="10">Aquarium<option value="13">Flughafen<option value="0">Ohne Uhrzeit</select>
+<select id="month"><option value="12">Winter<option value="4">Frühling<option value="7">Sommer<option value="10">Herbst</select>
+<select id="code"><option value="71">Schnee<option value="0">Klar<option value="3">Bewölkt<option value="61">Regen<option value="45">Nebel<option value="95">Gewitter</select>
+<main></main><small>Simulierte Wetter- und Flugdaten · Die Uhr wechselt ab Sekunde 45 zum Wetter. F11 für Vollbild.</small>
+<script>
+const main=document.querySelector('main'),palette=['#050505','#c83838','#00a746','#d0a733','#4872cc','#b16ec4','#32b0bc','#ddd','#818694','#ff6161','#72f39b','#ffe679','#719eff','#ff99ee','#6befff','#fff']
+async function render(){
+ const params=new URLSearchParams()
+ for(const select of document.querySelectorAll('select'))params.set(select.id,select.value)
+ const count=Number(params.get('n'))
+ params.set('temp',params.get('code')==='71'?0:14)
+ const bytes=new Uint8Array(await (await fetch('/frame?'+params,{cache:'no-store'})).arrayBuffer())
+ if(main.children.length!==count){main.replaceChildren();for(let i=0;i<count;i++){const c=document.createElement('canvas');c.width=1920;c.height=1080;main.append(c)}}
+ for(let i=0;i<count;i++){
+ const c=main.children[i].getContext('2d');c.fillStyle='black';c.fillRect(0,0,1920,1080);c.font='bold 27px Consolas, monospace'
+ for(let y=0;y<33;y++)for(let x=0;x<120;x++){
+ const j=2*((y*count+i)*120+x),col=bytes[j+1]
+ if(bytes[j]){c.fillStyle=palette[col>=90?col-82:col-30];c.fillText(String.fromCharCode(bytes[j]),16*x,32*y+25)}
+ }}
+}
+async function loop(){const t=performance.now();try{await render()}finally{setTimeout(loop,Math.max(1,50-performance.now()+t))}}loop()
+</script></html>

@@ -1,0 +1,14 @@
+ASCIIQuarium Panorama 2 – SD-Karten unter Windows vorbereiten
+
+1. Das ganze ZIP auf dem PC entpacken. Es enthält beide Rollen und einen privaten Gruppenschlüssel. Nicht veröffentlichen.
+2. Mit Raspberry Pi Imager eine frische Karte mit Raspberry Pi OS Lite 64 Bit Trixie (ab 24.11.2025 mit cloud-init) schreiben. Achtung, der Imager überschreibt die Zielkarte. Pro Pi eigenen Hostnamen wählen, Benutzer und Passwort einrichten. WLAN auslassen, SSH kann aus bleiben.
+3. Karte erneut in den PC stecken, bevor der Pi das erste Mal startet. Eine mögliche Windows-Frage zum Formatieren der Linux-Partition abbrechen.
+4. Links Master.cmd starten, für jede weitere Karte Slave.cmd. Den Laufwerksbuchstaben der Partition bootfs eingeben. Die Vorbereitung ergänzt user-data und legt aquawall-init an. Das ist nur für frische Karten gedacht.
+5. Karte sicher auswerfen. Pi per LAN mit Internet verbinden und einschalten. Der Pi lädt fehlende Pakete, installiert die Software und startet automatisch neu. Strom und LAN bis zum Aquarium angeschlossen lassen. Es ist keine Anmeldung nötig.
+6. Den Master zuerst starten. Slaves beim ersten Verbinden einzeln von links nach rechts hinzufügen. LAN kann nach der Einrichtung abgezogen werden. Für den Test des Telekom-Zugangs den Master ohne LAN neu starten.
+
+Der WLAN-Abschluss erfolgt automatisch. Der Master nutzt danach Telekom in Zeitfenstern, Slaves schalten WLAN aus. Kein zusätzliches abschluss.sh ausführen. Die Geräte benötigen für die Installation LAN mit DHCP und Internet. Das Paket enthält kein Betriebssystem und ist kein Offline-Image.
+
+Bei Fehlern wird die Installation nach 90 Sekunden erneut versucht. Auf bootfs liegt aquarium-setup.log. Zum Lesen am PC den Pi zuvor geordnet herunterfahren. Fehlt das Protokoll, prüfen, ob diese Karte bereits gebootet wurde und ob der Imager eine cloud-init-Konfiguration erstellt hat. Auf der lokalen Konsole hilft journalctl -b -u cloud-final.service -u aquawall-setup.service.
+
+Die Anleitung-Panorama.md beschreibt Betrieb, Samsung-Einstellungen und Diagnose. Ihre Abschnitte zur manuellen Installation und zum WLAN-Abschluss bei dieser Variante überspringen.

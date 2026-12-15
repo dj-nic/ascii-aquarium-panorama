@@ -1,0 +1,16 @@
+[Unit]
+Description=Zeit und Daten für ASCIIQuarium
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=exec
+StateDirectory=aquawall
+RuntimeDirectory=aquawall
+ExecStart=/usr/bin/python3 -B /opt/aquawall/online.py
+ExecStopPost=/bin/bash -c 'if test -s /etc/ascii-hotspot/profile-uuid; then nmcli radio wifi off; fi'
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

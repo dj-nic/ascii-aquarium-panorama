@@ -1,0 +1,134 @@
+#!/usr/bin/python3
+import argparse
+import fcntl
+import os
+import re
+import subprocess
+from datetime import date, datetime, time
+from pathlib import Path
+from time import sleep
+from zoneinfo import ZoneInfo
+
+import holidays
+
+
+CONFIG = Path("/etc/ascii-aquarium")
+CEC = ["/usr/bin/cec-ctl", "-d", "/dev/cec0", "-s"]
+TV = ["--to", "0"]
+
+
+def scheduled_action(mode, now, calendar, closed):
+    day = now.date()
+    holiday = calendar.get(day)
+    if day.weekday() >= 5 or holiday or day in closed:
+        return "off" if mode == "sync" else "skip", holiday or "Ruhetag"
+    in_hours = time(7, 30) <= now.time() < time(16)
+    if mode == "sync":
+        return "on" if in_hours else "off", "Zeitplan"
+    return "quiet" if time(12) <= now.time() < time(12, 5) else "skip", "Mittagszeit"
+
+
+def cec(*args):
+    return subprocess.run(
+        [*CEC, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, timeout=8, env={**os.environ, "LC_ALL": "C"},
+    )
+
+
+def transmit(*args):
+    result = cec("--verbose", *args)
+    print(result.stdout.strip(), flush=True)
+    if result.returncode or "Tx, OK" not in result.stdout or "FEATURE_ABORT" in result.stdout:
+        return ""
+    return result.stdout
+
+
+def send(*args):
+    return bool(transmit(*args))
+
+
+def power():
+    reply = transmit(*TV, "--give-device-power-status")
+    match = re.search(r"(?:pwr-state|power-status):\s*([a-z-]+)", reply, re.I)
+    return match.group(1).lower() if match else "unknown"
+
+
+def wake():
+    # Image View On kann auch ohne gültige physische Adresse gesendet werden.
+    wake_sent = False
+    for attempt in range(10):
+        if not wake_sent:
+            wake_sent = send(*TV, "--image-view-on")
+        sleep(4 if attempt == 0 else 2)
+        address = cec("-x").stdout.strip()
+        valid = re.fullmatch(r"[1-9a-f](?:\.[0-9a-f]){3}", address) and address != "f.f.f.f"
+        if wake_sent and valid:
+            if send(f"--active-source=phys-addr={address}"):
+                state = power()
+                if state in ("on", "unknown"):
+                    print("TV-Status:", state, flush=True)
+                    return True
+                wake_sent = False
+    return False
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=("sync", "noon", "on", "off", "quiet", "status", "guard"))
+    parser.add_argument("--date", type=datetime.fromisoformat,
+                        help="Zeitplan für Datum/Uhrzeit anzeigen, ohne CEC zu senden")
+    args = parser.parse_args()
+    action = args.mode
+    if action in ("sync", "noon"):
+        region = (CONFIG / "bundesland").read_text().strip()
+        zone = ZoneInfo("Europe/Berlin")
+        now = args.date or datetime.now(zone)
+        if now.tzinfo is not None:
+            now = now.astimezone(zone)
+        dates = (CONFIG / "ruhetage.txt").read_text().splitlines()
+        closed = {date.fromisoformat(line) for row in dates
+                  if (line := row.partition("#")[0].strip())}
+        calendar = holidays.country_holidays("DE", subdiv=region, language="de")
+        action, reason = scheduled_action(action, now, calendar, closed)
+        print(f"{now:%Y-%m-%d %H:%M} {region} - {reason} - {action}", flush=True)
+        if action == "skip" or args.date is not None:
+            return 0
+    elif args.date is not None:
+        parser.error("--date ist nur mit sync oder noon verfügbar")
+
+    with open("/run/ascii-aquarium-cec.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if cec("-l").stdout.strip() not in ("4", "8", "11"):
+            registration = cec("--playback", "--cec-version-1.4", "--no-rc-passthrough",
+                               "--osd-name", "ASCII Aquarium")
+            if registration.returncode:
+                raise SystemExit(registration.stdout.strip())
+        if action == "guard":
+            state = power()
+            print("TV-Status:", state, flush=True)
+            if state != "on":
+                return int(state == "unknown")
+            action = "quiet"
+        if action == "on":
+            success = wake()
+        elif action == "off":
+            success = send(*TV, "--standby")
+        elif action == "quiet":
+            try:
+                success = send(*TV, "--user-control-pressed=ui-cmd=volume-down")
+                sleep(0.25)
+            finally:
+                released = send(*TV, "--user-control-released")
+            success = success and released
+        else:
+            state = power()
+            print("TV-Status:", state, flush=True)
+            success = state != "unknown"
+        if not success:
+            print("CEC-Befehl fehlgeschlagen. HDMI-Verbindung und Anynet+ prüfen.", flush=True)
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

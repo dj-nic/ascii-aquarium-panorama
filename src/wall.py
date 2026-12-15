@@ -1,0 +1,377 @@
+#!/usr/bin/python3
+"""BlueZ discovery, RFCOMM transport and local console for the Go renderer."""
+import collections
+import curses
+import hashlib
+import hmac
+import json
+import logging
+import os
+import queue
+import secrets
+import socket
+import struct
+import subprocess
+import threading
+import time
+import zlib
+from pathlib import Path
+
+ROOT = Path("/opt/aquawall")
+STATE = Path("/var/lib/aquawall")
+RUN = Path("/run/aquawall")
+SIZE = 120 * 33 * 2
+CHANNEL = 21
+HEADER = struct.Struct("!dBHH")
+CLOCK = struct.Struct("!d")
+DELAY = 0.18
+MONO = time.monotonic
+ERRORS = (OSError, ValueError, zlib.error, queue.Empty)
+
+
+def atomic(path, content):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(content)
+    tmp.replace(path)
+
+
+def daemon(fn, *args):
+    threading.Thread(target=fn, args=args, daemon=True).start()
+
+
+def latest(q, item):
+    while True:
+        try:
+            q.put_nowait(item)
+            return
+        except queue.Full:
+            try:
+                q.get_nowait()
+            except queue.Empty:
+                pass
+
+
+class Row:
+    def __init__(self, path, now):
+        self.lock = threading.Lock()
+        self.path = path
+        self.order = json.loads(path.read_text()) if path.exists() else []
+        self.offline = dict.fromkeys(self.order, now)
+        self.active = {}
+
+    def expire(self, now):
+        for addr, since in list(self.offline.items()):
+            if now - since >= 120:
+                self.order.remove(addr)
+                del self.offline[addr]
+                atomic(self.path, json.dumps(self.order))
+                logging.info("Platz freigegeben %s", addr)
+
+    def join(self, addr, now):
+        with self.lock:
+            self.expire(now)
+            if addr in self.active:
+                raise ValueError("Bereits verbunden")
+            if addr not in self.order:
+                if len(self.order) >= 7:
+                    raise ValueError("Reihe voll")
+                self.order.append(addr)
+                atomic(self.path, json.dumps(self.order))
+            self.offline.pop(addr, None)
+            self.active[addr] = queue.Queue(1)
+            logging.info("Position %s verbunden %s", self.order.index(addr)+1, addr)
+            return self.active[addr]
+
+    def leave(self, addr, now):
+        with self.lock:
+            del self.active[addr]
+            self.offline[addr] = now
+
+    def snapshot(self, now):
+        with self.lock:
+            self.expire(now)
+            return [self.active.get(addr) for addr in self.order]
+
+
+def read(sock, count):
+    buf = bytearray()
+    while len(buf) < count:
+        block = sock.recv(count - len(buf))
+        if not block:
+            raise ConnectionError("Verbindung beendet")
+        buf.extend(block)
+    return bytes(buf)
+
+
+def mac(key, data):
+    return hmac.digest(key, data, "sha256")[:16]
+
+
+def session(sock, key, server):
+    nonce = secrets.token_bytes(32)
+    sock.sendall(nonce)
+    other = read(sock, 32)
+    pair = nonce + other if server else other + nonce
+    secret = hmac.digest(key, pair, "sha256")
+    sock.sendall(mac(secret, b"M" if server else b"S"))
+    if not hmac.compare_digest(read(sock, 16), mac(secret, b"S" if server else b"M")):
+        raise ValueError("Falsche Gruppe")
+    return secret
+
+
+def adapter(master, alias):
+    import dbus
+    bus = dbus.SystemBus()
+    root = bus.get_object("org.bluez", "/")
+    objects = dbus.Interface(root, "org.freedesktop.DBus.ObjectManager")
+    name = "org.bluez.Adapter1"
+    path = next(p for p, obj in objects.GetManagedObjects().items() if name in obj)
+    controller = bus.get_object("org.bluez", path)
+    props = dbus.Interface(controller, "org.freedesktop.DBus.Properties")
+    props.Set(name, "Powered", dbus.Boolean(True))
+    if master:
+        props.Set(name, "Alias", alias)
+        props.Set(name, "DiscoverableTimeout", dbus.UInt32(0))
+        props.Set(name, "Discoverable", dbus.Boolean(True))
+        return
+    discovery = dbus.Interface(controller, name)
+    discovery.SetDiscoveryFilter({"Transport": dbus.String("bredr", variant_level=1)})
+    discovery.StartDiscovery()
+    try:
+        for _ in range(16):
+            time.sleep(1)
+            for device in objects.GetManagedObjects().values():
+                info = device.get("org.bluez.Device1", {})
+                if info.get("Name") == alias:
+                    return str(info["Address"])
+    finally:
+        discovery.StopDiscovery()
+
+
+def radio():
+    sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
+    # Application pairing with challenge-response, no interactive BlueZ agent.
+    sock.setsockopt(274, 4, bytes([1, 0]))
+    return sock
+
+
+def publish(sock, addr, key, row):
+    with sock:
+        try:
+            sock.settimeout(4)
+            secret = session(sock, key, True)
+            output = row.join(addr, MONO())
+            try:
+                while True:
+                    if read(sock, 1) != b"T":
+                        raise ValueError("Protokoll")
+                    clock = CLOCK.pack(MONO())
+                    sock.sendall(clock + mac(secret, clock))
+                    for _ in range(100):
+                        stamp, action, remaining, frame = output.get(timeout=4)
+                        packed = zlib.compress(frame, 2)
+                        packet = HEADER.pack(stamp, action, remaining, len(packed)) + packed
+                        sock.sendall(packet + mac(secret, packet))
+            finally:
+                row.leave(addr, MONO())
+        except ERRORS as error:
+            logging.warning("%s getrennt: %s", addr, error)
+
+
+def serve(row, key, alias):
+    while True:
+        try:
+            adapter(True, alias)
+            with radio() as listener:
+                listener.bind(("00:00:00:00:00:00", CHANNEL))
+                listener.listen(7)
+                listener.settimeout(30)
+                while True:
+                    try:
+                        peer, (addr, _) = listener.accept()
+                    except socket.timeout:
+                        adapter(True, alias)
+                        continue
+                    daemon(publish, peer, addr, key, row)
+        except Exception as error:
+            logging.warning("Bluetooth-Master: %s", error)
+            time.sleep(5)
+
+
+def follow(sock, secret, inbox):
+    samples = collections.deque(maxlen=10)
+    while True:
+        start = MONO()
+        sock.sendall(b"T")
+        clock = read(sock, 8)
+        end = MONO()
+        if not hmac.compare_digest(mac(secret, clock), read(sock, 16)):
+            raise ValueError("Zeitabgleich")
+        samples.append((end-start, (end+start)/2-CLOCK.unpack(clock)[0]))
+        offset = min(samples)[1]
+        for _ in range(100):
+            head = read(sock, HEADER.size)
+            stamp, action, remaining, size = HEADER.unpack(head)
+            if not 0 < size <= SIZE+64 or action > 3:
+                raise ValueError("Bildformat")
+            payload = read(sock, size)
+            if not hmac.compare_digest(mac(secret, head+payload), read(sock, 16)):
+                raise ValueError("Signatur")
+            decoder = zlib.decompressobj()
+            frame = decoder.decompress(payload, SIZE+1)
+            if not decoder.eof or len(frame) != SIZE or not abs(stamp+offset-MONO()) < 2:
+                raise ValueError("Veraltetes oder defektes Bild")
+            latest(inbox, (stamp+offset, action, remaining, frame))
+
+
+def connect(key, alias, inbox):
+    saved = STATE/"master"
+    addr = saved.read_text().strip() if saved.exists() else None
+    attempts = 0
+    while True:
+        try:
+            if not addr or attempts >= 4:
+                addr = adapter(False, alias) or addr
+                attempts = 0
+            if addr:
+                with radio() as sock:
+                    sock.settimeout(6)
+                    sock.connect((addr, CHANNEL))
+                    secret = session(sock, key, False)
+                    attempts = 0
+                    atomic(saved, addr)
+                    logging.info("Master verbunden %s", addr)
+                    follow(sock, secret, inbox)
+        except Exception as error:
+            logging.warning("Master-Verbindung: %s", error)
+            attempts += 1
+        time.sleep(4)
+
+
+def tile(data, count, index):
+    stride = 240 * count
+    return b"".join(data[p:p+240] for p in range(index*240, len(data), stride))
+
+
+def render(engine, count, config):
+    engine.stdin.write(json.dumps(dict(config, Count=count)).encode()+b"\n")
+    engine.stdin.flush()
+    data = engine.stdout.read(count*SIZE)
+    if len(data) != count*SIZE:
+        raise RuntimeError("Renderer beendet")
+    return data
+
+
+def controller(commands):
+    previous = 0
+    last_attempt = 0
+    while True:
+        action = commands.get()
+        if not action or action == previous:
+            continue
+        if previous == 0 and MONO()-last_attempt < 30 and last_attempt:
+            continue
+        # 1 = standby, 2 = eingeschaltet, 3 = Mittag
+        command = "off" if action == 1 else "on" if previous in (0, 1) else None
+        try:
+            if command:
+                subprocess.run(["ascii-aquarium-tv", command], check=True, timeout=90)
+            if action == 3:
+                subprocess.run(["ascii-aquarium-tv", "guard"], check=True, timeout=25)
+            previous = action
+        except (OSError, subprocess.SubprocessError) as error:
+            logging.warning("CEC: %s", error)
+            previous = 0
+            last_attempt = MONO()
+
+
+def animate(master, row, incoming, frames, commands):
+    config = {}
+    action = 0
+    if master:
+        from schedule import Schedule
+        schedule = Schedule()
+    with subprocess.Popen([ROOT/"renderer", "render"], stdin=-1, stdout=-1) as engine:
+        next_frame = 0
+        next_check = 0
+        last_remote = -10
+        deadline = None
+        remaining = 0
+        while True:
+            if not master:
+                if deadline and MONO() >= deadline:
+                    latest(commands, 1)
+                    deadline = None
+                try:
+                    wait = 0.05 if MONO()-last_remote < 3 else 0
+                    stamp, action, remaining, frame = incoming.get(timeout=wait)
+                    last_remote = MONO()
+                    if action:
+                        deadline = stamp+remaining if remaining else None
+                    if action:
+                        latest(commands, action)
+                    latest(frames, (stamp, frame))
+                    continue
+                except queue.Empty:
+                    if MONO()-last_remote < 3:
+                        continue
+            if master and MONO() >= next_check:
+                config, action = schedule.get()
+                remaining = schedule.until_close(config,action)
+                latest(commands, action)
+                next_check = MONO()+0.5
+            outputs = row.snapshot(MONO()) if master else []
+            count = 1+len(outputs)
+            data = render(engine, count, config)
+            stamp = MONO()
+            latest(frames, (stamp, tile(data, count, 0)))
+            for index, output in enumerate(outputs, 1):
+                if output is not None:
+                    latest(output, (stamp, action, remaining, tile(data, count, index)))
+            next_frame = max(next_frame+0.05, stamp)
+            time.sleep(max(0, next_frame-MONO()))
+
+
+def display(screen, frames):
+    curses.curs_set(0)
+    screen.leaveok(True)
+    for i in range(1,8):
+        curses.init_pair(i,i,0)
+    previous = b""
+    while True:
+        stamp, frame = frames.get(timeout=15)
+        if screen.getmaxyx() != (33,120):
+            raise RuntimeError("120x33 Zeichen erforderlich")
+        for pos in range(0,SIZE,2):
+            if previous[pos:pos+2] == frame[pos:pos+2]:
+                continue
+            char, color = frame[pos:pos+2]
+            attr = curses.color_pair(color%10) if color%10 in range(1,8) else 0
+            if color == 90:
+                attr = curses.A_DIM
+            elif color >= 90:
+                attr |= curses.A_BOLD
+            y,x = divmod(pos//2,120)
+            draw = screen.insch if pos==SIZE-2 else screen.addch
+            draw(y,x,char if 32<=char<127 else 32,attr)
+        time.sleep(max(0,stamp+DELAY-MONO()))
+        screen.refresh()
+        previous = frame
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    master = Path("/etc/aquawall/role").read_text().strip()=="master"
+    key = Path("/etc/aquawall/key").read_bytes()
+    alias = "Aquawall-"+hashlib.sha256(key).hexdigest()[:12]
+    row = Row(STATE/"row.json", MONO())
+    incoming = queue.Queue(5)
+    frames = queue.Queue(6)
+    commands = queue.Queue(1)
+    if master:
+        daemon(serve,row,key,alias)
+    else:
+        daemon(connect,key,alias,incoming)
+    daemon(controller,commands)
+    daemon(animate,master,row,incoming,frames,commands)
+    curses.wrapper(display,frames)

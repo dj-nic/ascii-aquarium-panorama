@@ -1,0 +1,23 @@
+[Unit]
+Description=ASCIIQuarium Panorama 2
+Wants=bluetooth.service
+After=bluetooth.service console-setup.service systemd-vconsole-setup.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+Environment=TERM=linux
+StateDirectory=aquawall
+TTYPath=/dev/tty8
+TTYReset=yes
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=journal
+ExecStartPre=/usr/bin/chvt 8
+ExecStartPre=/usr/bin/setfont -C /dev/tty8 /usr/share/consolefonts/Lat15-Terminus32x16.psf.gz
+ExecStart=/usr/bin/python3 -B /opt/aquawall/wall.py
+Restart=always
+RestartSec=3s
+
+[Install]
+WantedBy=multi-user.target

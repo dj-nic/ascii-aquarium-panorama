@@ -1,0 +1,10 @@
+[Unit]
+Description=TV-Aktivität unabhängig von der Uhrzeit
+
+[Timer]
+OnBootSec=2h45min
+OnUnitActiveSec=2h45min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

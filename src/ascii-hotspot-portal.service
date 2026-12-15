@@ -1,0 +1,15 @@
+[Unit]
+Description=Öffentliches WLAN-Portal der Telekom
+
+[Service]
+Type=oneshot
+User=ascii-hotspot
+RuntimeDirectory=ascii-hotspot-browser
+Environment=HOME=/run/ascii-hotspot-browser
+Environment=CHROME_DEVEL_SANDBOX=/usr/lib/chromium/chrome-sandbox
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ExecStart=/usr/local/libexec/ascii-hotspot-portal
+TimeoutStartSec=90s
+TimeoutStopSec=5s

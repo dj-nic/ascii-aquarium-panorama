@@ -1,0 +1,150 @@
+#!/usr/bin/python3
+import fcntl
+import json
+import os
+import select
+import subprocess
+import sys
+import tempfile
+import time
+
+
+PROBE = "http://connectivitycheck.gstatic.com/generate_204"
+BROWSER = "/usr/lib/chromium/chromium-headless-shell"
+PORTAL = "https://hotspot.t-mobile.net"
+CLICK = r"""
+(labels => {
+    if (location.origin !== "https://hotspot.t-mobile.net") return false;
+    const buttons = document.querySelectorAll('button, input[type="submit"], input[type="button"], a, [role="button"]');
+    const visible = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible";
+    for (const button of buttons) {
+        const label = (button.innerText || button.value || button.getAttribute("aria-label") || "")
+            .replace(/\s+/g, " ").trim().toLowerCase();
+        if (!labels.includes(label) || !visible(button) || button.matches(':disabled, [aria-disabled="true"]')) continue;
+        const form = button.form || button.closest("form");
+        if (form && [...form.elements].some(el => visible(el) &&
+            (el.type === "password" || (el.type === "checkbox" && el.required && !el.checked)))) continue;
+        if (button.href && new URL(button.href).origin !== location.origin) continue;
+        button.click();
+        return true;
+    }
+    return false;
+})
+"""
+
+
+class Browser:
+    def __init__(self, profile):
+        receive, self.writer = os.pipe()
+        self.reader, transmit = os.pipe()
+        # Chromium liest auf FD 3 und sendet Antworten auf FD 4.
+        with os.fdopen(receive, "rb") as incoming, os.fdopen(transmit, "wb") as outgoing:
+            cmd_fd = fcntl.fcntl(incoming, fcntl.F_DUPFD_CLOEXEC, 10)
+            reply_fd = fcntl.fcntl(outgoing, fcntl.F_DUPFD_CLOEXEC, 10)
+            try:
+                options = [BROWSER, "--remote-debugging-pipe", "--no-startup-window",
+                           "--disable-gpu", "--disable-background-networking", "--lang=de-DE",
+                           "--accept-lang=de-DE,de",
+                           f"--user-data-dir={profile}"]
+                self.pid = os.posix_spawn(BROWSER, options, os.environ, file_actions=[
+                    (os.POSIX_SPAWN_DUP2, cmd_fd, 3), (os.POSIX_SPAWN_DUP2, reply_fd, 4)
+                ])
+            finally:
+                os.close(cmd_fd)
+                os.close(reply_fd)
+        self.buffer = b""
+        self.number = 0
+
+    def call(self, method, params=None, session=None):
+        self.number += 1
+        message = {"id": self.number, "method": method, "params": params or {}}
+        if session is not None:
+            message["sessionId"] = session
+        os.write(self.writer, json.dumps(message).encode() + b"\0")
+        expiry = time.monotonic() + 10
+        while time.monotonic() < expiry:
+            if b"\0" in self.buffer:
+                frame, self.buffer = self.buffer.split(b"\0", 1)
+                response = json.loads(frame)
+                if response.get("id") == self.number:
+                    if "error" in response:
+                        raise RuntimeError(f"Browser meldet einen Fehler bei {method}")
+                    return response["result"]
+                continue
+            readable, _, _ = select.select([self.reader], [], [], max(0, expiry - time.monotonic()))
+            if not readable:
+                break
+            chunk = os.read(self.reader, 65536)
+            if not chunk:
+                raise RuntimeError("Browser wurde beendet")
+            self.buffer += chunk
+        raise RuntimeError(f"Browser antwortet nicht auf {method}")
+
+    def close(self):
+        os.close(self.writer)
+        os.close(self.reader)
+        try:
+            os.kill(self.pid, 15)
+        except ProcessLookupError:
+            pass
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            if os.waitpid(self.pid, os.WNOHANG)[0]:
+                return
+            time.sleep(0.1)
+        try:
+            os.kill(self.pid, 9)
+        except ProcessLookupError:
+            pass
+        os.waitpid(self.pid, 0)
+
+
+def online():
+    result = subprocess.run(
+        ["/usr/bin/curl", "--noproxy", "*", "--interface", "wlan0", "--max-time", "4",
+         "-s", "-o", "/dev/null", "-w", "%{http_code}", PROBE.replace("http:", "https:", 1)],
+        capture_output=True, text=True, timeout=6,
+    )
+    return result.returncode == 0 and result.stdout == "204"
+
+
+def portal_login(browser):
+    target = browser.call("Target.createTarget", {"url": "about:blank"})["targetId"]
+    session = browser.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+    browser.call("Page.navigate", {"url": PROBE}, session)
+    labels = ["online gehen", "jetzt online gehen", "kostenlos online gehen",
+              "jetzt kostenlos online gehen"]
+    clicked = False
+    for _ in range(16):
+        result = browser.call("Runtime.evaluate", {
+            "expression": f"{CLICK}({json.dumps(labels)})",
+            "returnByValue": True, "userGesture": True,
+        }, session)
+        if result.get("result", {}).get("value") is True:
+            print("Schaltfläche im Telekom-Portal betätigt.", flush=True)
+            if clicked:
+                break
+            clicked = True
+            labels = ["jetzt surfen"]
+        time.sleep(2)
+        if clicked and online():
+            return True
+    return online()
+
+
+if __name__ == "__main__":
+    try:
+        if online():
+            print("Internetzugang war bereits freigegeben.")
+            sys.exit(0)
+        with tempfile.TemporaryDirectory(dir=os.environ["HOME"]) as profile:
+            browser = Browser(profile)
+            try:
+                if portal_login(browser):
+                    print("Internetzugang per HTTPS bestätigt.")
+                    sys.exit(0)
+            finally:
+                browser.close()
+        sys.exit(f"Keine Freigabe bestätigt. Erwartet: {PORTAL} mit öffentlichem Online-Button.")
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+        sys.exit(f"Portal-Anmeldung fehlgeschlagen: {error}")

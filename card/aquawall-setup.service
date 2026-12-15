@@ -1,0 +1,16 @@
+[Unit]
+Description=Aquarium Erstinstallation
+After=cloud-final.service network-online.target
+Wants=network-online.target
+ConditionPathExists=!/var/lib/aquawall-setup/done
+
+[Service]
+Type=oneshot
+WorkingDirectory=/var/lib/aquawall-setup
+ExecStart=/bin/bash setup.sh
+Restart=on-failure
+RestartSec=90s
+TimeoutStartSec=45min
+
+[Install]
+WantedBy=multi-user.target
