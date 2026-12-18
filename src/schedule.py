@@ -1,3 +1,4 @@
+from settings import OPEN, AIR, CLOSE
 import json
 import logging
 from datetime import datetime, date
@@ -43,16 +44,16 @@ class Schedule:
 
     def action(self, now):
         minute = now.hour*60 + now.minute
-        if not self.working(now) or not 450<=minute<960:
+        if not self.working(now) or not OPEN<=minute<CLOSE:
             return 1
-        return 3 if minute==720 else 2
+        return 3 if minute==AIR else 2
 
     @staticmethod
     def until_close(config,action):
         if action not in (2,3):
             return 0
         now = datetime.fromtimestamp(config["Now"],ZONE)
-        return int((now.replace(hour=16,minute=0,second=0)-now).total_seconds())
+        return int((now.replace(hour=CLOSE//60,minute=CLOSE%60,second=0)-now).total_seconds())
 
     def get(self):
         if not (SYNC.exists() or ready()):

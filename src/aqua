@@ -1,0 +1,85 @@
+#!/usr/bin/python3
+import sys,os,subprocess,json,time,tempfile,hashlib,tarfile,shutil,re
+from pathlib import Path
+from datetime import datetime
+import urllib.request
+sys.path.insert(0,"/opt/aquawall")
+version="v4.0.0"
+def run(*args):
+    return subprocess.run(args,check=True)
+cmd=sys.argv[1] if len(sys.argv)>1 else "status"
+role=Path("/etc/aquawall/role").read_text().strip()
+units=["ascii-aquarium.service"]
+if role=="master":
+    units.append("aquawall-online.service")
+if cmd=="update":
+    repo="dj-nic/ascii-aquarium-panorama"
+    if len(sys.argv)==4:
+        url,sha=sys.argv[2:]
+        if not url.startswith("https://") or not re.fullmatch("[a-fA-F0-9]{64}",sha):
+            sys.exit("aqua update HTTPS-URL SHA256")
+        get=["curl","--proto","=https","-fsSL","--max-time","180",url]
+    else:
+        if not shutil.which("gh"):
+            sys.exit("Privates Repository: Pi-Connect.cmd am PC nutzen oder gh mit Leserechten einrichten.")
+        release=json.loads(subprocess.check_output(["gh","api","repos/"+repo+"/releases/latest"]))
+        tag=release["tag_name"]
+        print("Installiert",version,"Verfügbar",tag)
+        def number(v):
+            if not re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+",v):
+                sys.exit("Unbekanntes Versionsformat")
+            return tuple(map(int,v[1:].split(".")))
+        if number(tag)<=number(version) or "--install" not in sys.argv: sys.exit()
+        asset=next((a for a in release["assets"] if a["name"]=="master.tar.xz"),None)
+        if not asset or not re.fullmatch("sha256:[a-f0-9]{64}",asset.get("digest") or ""):
+            sys.exit("Release ohne geprüfte Datei")
+        sha=asset["digest"].removeprefix("sha256:")
+        get=["gh","api","-H","Accept: application/octet-stream","repos/"+repo+"/releases/assets/"+str(int(asset["id"]))]
+    folder=Path(tempfile.mkdtemp(prefix="aqua-"))
+    data=subprocess.check_output(get)
+    if hashlib.sha256(data).hexdigest()!=sha.lower():sys.exit("Prüfsumme falsch")
+    archive=folder/"payload"
+    archive.write_bytes(data)
+    with tarfile.open(archive) as tar:tar.extractall(folder,filter="data")
+    run("sudo","systemd-run","--collect","--wait","/bin/bash",str(folder/"install-v4.sh"))
+    sys.exit()
+if cmd in ("restart","auto","aquarium","airport","rollback","scale","diagnose") and os.geteuid():
+    os.execvp("sudo",["sudo","/usr/local/bin/aqua",*sys.argv[1:]])
+if cmd=="rollback":
+    backup=Path("/var/backups/aquawall-last").resolve()
+    if not backup.name.startswith("aquawall-v4.") or not (backup/"renderer").exists(): sys.exit("Kein Update-Backup")
+    run("bash",str(backup/"restore.sh"))
+    sys.exit()
+if cmd in ("restart","scale"):
+    if cmd=="scale":
+        if len(sys.argv)!=3 or sys.argv[2] not in ("150","200"):sys.exit("aqua scale 150 | 200")
+        p=Path("/etc/aquawall/settings.json")
+        d=json.loads(p.read_text())
+        d["scale"]=int(sys.argv[2])
+        p.write_text(json.dumps(d,indent=2)+"\n")
+    import settings
+    run("systemctl","restart",*units)
+elif cmd in ("auto","aquarium","airport"):
+    if role!="master":sys.exit("Am Master ausführen")
+    p=Path("/run/aqua-mode")
+    p.write_text(cmd)
+    print("Anzeige",cmd,"bis Neustart oder aqua auto")
+elif cmd=="weather":
+    import schedule
+    print(json.dumps(schedule.Schedule().get()[0].get("Weather",{}),indent=2))
+elif cmd in ("status","diagnose"):
+    print("Panorama",version,role)
+    p=Path("/run/aqua-stats")
+    if p.exists():print("Messung vor",round(time.time()-p.stat().st_mtime),"s",json.loads(p.read_text()))
+    import clockfix
+    print("Zeit",datetime.now(),"NTP" if clockfix.NTP.exists() else "HTTPS" if clockfix.ready() else "unbestätigt")
+    for name in ("/var/lib/aquawall/weather.json","/run/aquawall/flights.json"):
+        p=Path(name)
+        if p.exists():print(p.name,"vor",round(time.time()-p.stat().st_mtime),"s")
+    subprocess.run(["nmcli","-f","DEVICE,STATE","device"])
+    subprocess.run(["systemctl","is-active",*units])
+    if cmd=="diagnose":
+        subprocess.run(["ascii-aquarium-tv","status"],timeout=25)
+        subprocess.run(["journalctl","-b","--no-pager","-n","30",*[arg for unit in units for arg in ("-u",unit)]])
+else:
+    sys.exit("aqua status | diagnose | weather | aquarium | airport | auto | restart | scale 150/200 | update [--install] | rollback")

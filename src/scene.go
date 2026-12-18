@@ -185,6 +185,8 @@ func (s screen) decor(now time.Time, t float64, w Weather, air bool) {
 }
 
 type Scene struct {
+	options    Request
+	extras     extras
 	tank       aquarium
 	flight     flight
 	lastWidth  int
@@ -200,24 +202,45 @@ type Scene struct {
 func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 	winter := !now.IsZero() && (now.Month() == 12 || now.Month() <= 2)
 	s := screen{width * n, height, make([]cell, width*n*height), winter}
-	air := !now.IsZero() && now.Hour() >= 12 && now.Hour() < 16
-	if a.lastWidth != s.w {
+	start, end := a.options.AirportStart, a.options.Close
+	if end == 0 {
+		start, end = 720, 960
+	}
+	minute := now.Hour()*60 + now.Minute()
+	air := (!now.IsZero() && minute >= start && minute < end && a.options.Mode != "aquarium") || a.options.Mode == "airport"
+	rate := a.options.Speed
+	if rate <= 0 {
+		rate = 1.3
+	}
+	freq := a.options.Events
+	if freq <= 0 {
+		freq = 1
+	}
+	population := s.population()
+	if a.options.Fish > 0 {
+		population = n * a.options.Fish
+	}
+	if a.lastWidth != s.w || len(a.tank.fish) != population {
 		if a.lastWidth == 0 {
 			a.tank.rng = rand.New(rand.NewSource(time.Now().UnixNano()))
-			a.tank.reset(s, t*1.3)
+			a.tank.reset(s, t*rate)
+			for len(a.tank.fish) < population {
+				a.tank.fish = append(a.tank.fish, a.tank.spawn(s, len(a.tank.fish)))
+			}
+			a.tank.fish = a.tank.fish[:population]
 			for i := range a.tank.fish {
 				a.tank.fish[i].x = a.tank.rng.Float64() * float64(s.w)
 			}
-			a.flight = flight{next: t*1.3 + 6}
+			a.flight = flight{next: t*rate + 6}
 		} else {
 			keep := a.tank.fish[:0]
 			for _, fish := range a.tank.fish {
-				if fish.x < float64(s.w) && len(keep) < s.population() {
+				if fish.x < float64(s.w) && len(keep) < population {
 					keep = append(keep, fish)
 				}
 			}
 			a.tank.fish = keep
-			for len(a.tank.fish) < s.population() {
+			for len(a.tank.fish) < population {
 				fish := a.tank.spawn(s, len(a.tank.fish))
 				start := min(a.lastWidth, s.w-width)
 				fish.x = float64(start) + a.tank.rng.Float64()*float64(s.w-start)
@@ -247,7 +270,7 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 		}
 		s.runway(airport{index: idx, elapsed: math.Mod(t, duration), time: t, data: a.selected}, now, w)
 	} else {
-		speed := t * 1.3
+		speed := t * rate
 		for x := 0; x < s.w; x++ {
 			if winter {
 				y := int(1 - math.Cos(float64(x)*math.Pi/10))
@@ -256,30 +279,35 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 					s.put(x, y, lights[(x/4+int(t*2))%5], "O")
 				}
 			}
-			s.put(x, s.waterline(), blue, string("~~-~_~"[(x+int(t*2))%6]))
+			s.put(x, s.waterline(), blue, string("~~-~_~"[(x+int(t*(2+w.Wind/8)))%6]))
 			s.put(x, s.h-1, white, string("_.-.__"[(x+x/7)%6]))
 		}
 		for x := 3; x < s.w; x += 17 {
 			for j := 0; j < 4; j++ {
-				s.put(x+int(math.Round(math.Sin(t*1.6+float64(x+j)))), s.h-2-j, 32, string(")(})"[j]))
+				s.put(x+int(math.Round(math.Sin(t*(1+w.Wind/20)+float64(x+j)))), s.h-2-j, 32, string(")(})"[j]))
 			}
 		}
 		s.decor(now, t, w, false)
 		if winter {
 			s.tree(s.w*3/4, int(t*2))
-			s.put(49, 1, gold, " Frohe Weihnachten! ")
+			s.put(49+int(t/90)%3, 1, gold, " Frohe Weihnachten! ")
 		}
 		if a.wasAirport {
 			a.tank.last = speed
 		}
+		s.reef(t, w, now)
+		s.school(t, sharkX(s, t))
 		a.tank.advance(s, speed)
 		a.tank.paint(s, speed)
+		s.visitors(t, &a.extras, freq)
 		a.flight.update(speed)
 		if !winter && a.flight.kind != 0 {
 			a.flight.kind = 'l'
 		}
 		s.fly(a.flight, speed)
 	}
+	s.skyEvents(t*freq, &a.extras, now)
+	s.atmosphere(t, w, now, air)
 	if w.light(now) != 1 {
 		for i, p := range s.pixels {
 			if p.color >= 90 && i/s.w >= 5 && (w.light(now) == 3 || i%2 == 0) {
@@ -294,7 +322,7 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 		} else if i == n-1 {
 			x = i*width + 81
 		}
-		s.info(now, w, t, x)
+		s.info(now, w, t, x+int(t/90)%3-1)
 	}
 	if air != a.wasAirport {
 		a.transition = t

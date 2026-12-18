@@ -1,4 +1,6 @@
-# ASCII Aquarium Panorama 3
+# ASCII Aquarium Panorama 4
+
+[Version 4 · Befehle, Temperaturregelung und Skalierung](docs/Panorama4.md)
 
 [Master über Pi Connect oder SD-Karte aktualisieren](docs/Update.md)
 
@@ -49,7 +51,7 @@ Die [SD-Anleitung](card/Liesmich.txt) erklärt die Fehlerdiagnose beim ersten St
 
 ## Konfiguration und Grenzen
 
-- Der Pi gibt 1080p mit 120 × 33 Zeichen aus. Ein 4K-TV skaliert das Signal. Helligkeit und automatische Abschaltung direkt am Fernseher einstellen.
+- Der Pi gibt 1080p mit 160 × 45 Zeichen (150 %) oder 120 × 33 Zeichen (200 %) aus. Ein 4K-TV skaliert das Signal. Helligkeit und automatische Abschaltung direkt am Fernseher einstellen.
 - Standardstandort ist Oldenburg. Für einen anderen Ort die Koordinaten in [online.py](src/online.py), die Beschriftung in [scene.go](src/scene.go) und die Erwartung in [scene_test.go](src/scene_test.go) gemeinsam ändern und neu bauen. Das Bundesland steht auf dem Pi in `/etc/ascii-aquarium/bundesland`.
 - Die Windows-Bilder zeigen eine Simulation. Der Code unterstützt bis zu sieben Slaves. Wie viele gleichzeitig flüssig laufen, muss am Aufbau getestet werden. Die Einrichtung am echten Pi, Funkstrecke, Samsung-CEC und Portal erfordern einen Test vor Ort.
 

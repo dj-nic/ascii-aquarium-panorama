@@ -71,10 +71,14 @@ func (s screen) backdrop(t float64, y int) {
 		s.put(x+1, y-i, dim, "||")
 	}
 }
-func (s screen) traffic(t float64) {
+func (s screen) traffic(t float64, kind string) {
 	vehicles := []string{"[X]-[X]-[X]-[=]\\", "[o o o o BUS]\\", "( FUEL )-[=]\\", "[TUG]>", "[FOLLOW ME]\\", "[BAG]-[BAG]-[=]\\", "[o o o BUS]\\", "[112]==[FIRE]\\"}
 	period := float64(s.w+26) / 9
 	i := int(t/period) % len(vehicles)
+	if kind == "Schnee" {
+		vehicles[0] = "[PFLUG]=>"
+		vehicles[2] = "[ENTEISER]--/"
+	}
 	v := vehicles[i]
 	x := int(math.Mod(t, period)*9) - len(v)
 	color := []int{gold, cyan, white, green, gold, gold, cyan, red}[i]

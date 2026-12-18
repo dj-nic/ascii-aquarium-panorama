@@ -25,8 +25,9 @@ fi
 install -d /opt/aquawall /etc/aquawall /etc/ascii-aquarium /usr/local/libexec /etc/ascii-hotspot
 install -m 0600 group.key /etc/aquawall/key
 install -m 0755 renderer /opt/aquawall/
-install -m 0644 wall.py online.py schedule.py clockfix.py forget.py /opt/aquawall/
-install -m 0755 ascii-aquarium-tv /usr/local/bin/
+install -m 0644 wall.py online.py schedule.py clockfix.py settings.py forget.py /opt/aquawall/
+if [[ ! -f /etc/aquawall/settings.json ]]; then install -m0644 settings.json /etc/aquawall/; fi
+install -m 0755 aqua ascii-aquarium-tv /usr/local/bin/
 install -m 0644 ascii-aquarium-guard.* /etc/systemd/system/
 if [[ ! -s /etc/ascii-aquarium/bundesland ]]; then echo NI >/etc/ascii-aquarium/bundesland; fi
 touch /etc/ascii-aquarium/ruhetage.txt

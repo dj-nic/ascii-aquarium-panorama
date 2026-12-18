@@ -9,12 +9,20 @@ import (
 )
 
 type Request struct {
-	Count   int
-	Now     int64
-	Weather Weather
+	Count               int
+	Mode                string
+	Speed, Events       float64
+	Fish                int
+	AirportStart, Close int
+	Now                 int64
+	Weather             Weather
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "detail" {
+		enlarge()
+		return
+	}
 	if len(os.Args) == 1 || os.Args[1] != "render" {
 		preview()
 		return
@@ -34,6 +42,7 @@ func main() {
 		if r.Now > 0 {
 			now = time.Unix(r.Now, 0).In(berlin)
 		}
+		scene.options = r
 		data := scene.draw(r.Count, time.Since(start).Seconds(), now, r.Weather).packed()
 		if _, err := os.Stdout.Write(data); err != nil {
 			fmt.Fprintln(os.Stderr, err)

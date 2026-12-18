@@ -418,6 +418,9 @@ func (a *aquarium) paint(s screen, t float64) {
 				continue
 			}
 			x := int(math.Round(f.x))
+			if f.depth > 0 && absInt(x-sharkX(s, t/1.3)) < 30 {
+				x += wave(t*6, 2)
+			}
 			for j, row := range f.art.rows {
 				for k := 0; k < len(row.shape); k++ {
 					if row.shape[k] == '?' {
@@ -468,7 +471,7 @@ func flightHeight(age float64) int {
 
 func (s screen) fly(f flight, t float64) {
 	age := t - f.start
-	if f.kind == 0 || age > 17 {
+	if f.kind == 0 || age > 23 {
 		return
 	}
 	y := flightHeight(age)
@@ -512,7 +515,7 @@ func (s screen) fly(f flight, t float64) {
 		target := (2*i + 1) * s.w / 10
 		release := float64(target+30) * 9 / float64(s.w+37)
 		dt := age - release
-		if dt < 0 || dt > 7 {
+		if dt < 0 || dt > 12 {
 			continue
 		}
 		top := flightHeight(release) + 5

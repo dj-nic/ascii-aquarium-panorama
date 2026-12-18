@@ -1,11 +1,13 @@
 [Unit]
-Description=ASCIIQuarium Panorama 3
+Description=ASCIIQuarium Panorama 4
 Wants=bluetooth.service
 After=bluetooth.service console-setup.service systemd-vconsole-setup.service
 StartLimitIntervalSec=0
 
 [Service]
 Type=exec
+WatchdogSec=30s
+NotifyAccess=main
 Environment=TERM=linux
 StateDirectory=aquawall
 TTYPath=/dev/tty8
@@ -14,7 +16,7 @@ StandardInput=tty-force
 StandardOutput=tty
 StandardError=journal
 ExecStartPre=/bin/sh -c "exec /usr/bin/chvt 8 >/dev/null"
-ExecStartPre=/usr/bin/setfont -C /dev/tty8 /usr/share/consolefonts/Lat15-Terminus32x16.psf.gz
+ExecStartPre=/usr/bin/python3 -B /opt/aquawall/settings.py
 ExecStart=/usr/bin/python3 -B /opt/aquawall/wall.py
 Restart=always
 RestartSec=3s

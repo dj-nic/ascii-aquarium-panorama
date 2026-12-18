@@ -1,16 +1,16 @@
-# Panorama 3 auf einem bestehenden Master
+# Panorama 4 auf einem bestehenden Master
 
-Alle Slaves bleiben auf ihrem bisherigen Stand. Die Anzeige nutzt weiterhin RFCOMM-Kanal 21 und 120 × 33 Zeichen je Gerät. Während des Neustarts des Masterdienstes können die Slaves kurz ein lokales Aquarium anzeigen. Der Master behält den Bluetooth-Schlüssel, die Positionen, die Wetterkoordinaten, die HDMI-Konfiguration und den Feiertagskalender.
+Bestehende Slaves können weiterlaufen. Für die kleinere Schrift und lokale Temperaturregelung jeden Slave ebenfalls aktualisieren. Die Anzeige nutzt weiterhin RFCOMM-Kanal 21 und 160 × 45 Zeichen (150 %) oder 120 × 33 Zeichen (200 %) je Gerät. Während des Neustarts des Masterdienstes können die Slaves kurz ein lokales Aquarium anzeigen. Der Master behält den Bluetooth-Schlüssel, die Positionen, die Wetterkoordinaten, die HDMI-Konfiguration und den Feiertagskalender.
 
 ## Pi Connect
 
-Auf einem Windows-PC mit angemeldeter GitHub CLI das lokal erzeugte Skript `outputs/Befehl.ps1` ausführen. Es fordert einen temporären Downloadlink für das private Release v3.0.0 an und kopiert den Installationsbefehl in die Zwischenablage. Den Befehl gleich im Master-Terminal einfügen. Den temporären Link privat halten. Bei Ablauf das Skript erneut starten. Der GitHub-Zugang bleibt auf dem PC.
+Auf einem Windows-PC mit angemeldeter GitHub CLI das lokal erzeugte Skript `outputs/Befehl.ps1` ausführen. Es fordert einen temporären Downloadlink für das private Release v4.0.0 an und kopiert den Installationsbefehl in die Zwischenablage. Den Befehl gleich im Master-Terminal einfügen. Den temporären Link privat halten. Bei Ablauf das Skript erneut starten. Der GitHub-Zugang bleibt auf dem PC.
 
-Der Download läuft über HTTPS und berücksichtigt die Proxyvariablen der Shell. Erst nach erfolgreichem Download und SHA-256-Prüfung benötigt die Installation sudo. Der Dienst läuft unabhängig von der Sitzung. Nach etwa 22 Sekunden prüft er die Dienste und den Renderer. Bei einem Fehler während der Aktivierung werden die gesicherten Dateien aus dem ausgegebenen Verzeichnis unter /var/backups zurückkopiert. Das Backup bei Bedarf aufbewahren. Bei Verbindungsabbruch mit `journalctl -u aqua-v3-install -b` nachsehen.
+Der Download läuft über HTTPS und berücksichtigt die Proxyvariablen der Shell. Erst nach erfolgreichem Download und SHA-256-Prüfung benötigt die Installation sudo. Der Dienst läuft unabhängig von der Sitzung. Nach etwa 22 Sekunden prüft er die Dienste und den Renderer. Bei einem Fehler während der Aktivierung werden die gesicherten Dateien aus dem ausgegebenen Verzeichnis unter /var/backups zurückkopiert. Das Backup bei Bedarf aufbewahren. Bei Verbindungsabbruch mit `journalctl -u aqua-v4-install -b` nachsehen.
 
 ## Wenn GitHub gesperrt ist
 
-- Am einfachsten ist das SD-Paket. Den Master herunterfahren, die Karte einlegen, das entpackte Update.cmd starten, sicher auswerfen und wieder starten. Zwei Bootvorgänge abwarten. Protokoll auf bootfs unter aqua-v3/update.log. Bei einem abgebrochenen ersten Start kann aqua-v3/cmdline.original als cmdline.txt zurückkopiert werden.
+- Am einfachsten ist das SD-Paket. Den Master herunterfahren, die Karte einlegen, das entpackte Update.cmd starten, sicher auswerfen und wieder starten. Zwei Bootvorgänge abwarten. Protokoll auf bootfs unter aqua-v4/update.log. Bei einem abgebrochenen ersten Start kann aqua-v4/cmdline.original als cmdline.txt zurückkopiert werden.
 - Ohne physischen Zugriff das Text-ZIP entpacken. In derselben Pi-Connect-Shell 000.txt, alle nummerierten Blöcke in Reihenfolge und zuletzt 999.txt einfügen. Jeden Block vollständig ausführen lassen. Nach einem Verbindungsabbruch zuerst wieder 000.txt ausführen. Fehlerhafte Blöcke lassen sich erneut einfügen. 999.txt prüft das komplette Archiv vor der Installation.
 
 ## Netz und Anzeige

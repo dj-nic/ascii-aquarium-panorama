@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """BlueZ discovery, RFCOMM transport and local console for the Go renderer."""
 import collections
+import settings
 import curses
 import hashlib
 import hmac
@@ -292,6 +293,10 @@ def animate(master, row, incoming, frames, commands):
     if master:
         from schedule import Schedule
         schedule = Schedule()
+    thermal=settings.Thermal()
+    fps=20
+    last_stats=MONO()
+    counter=0
     with subprocess.Popen([ROOT/"renderer", "render"], stdin=-1, stdout=-1) as engine:
         next_frame = 0
         next_check = 0
@@ -300,6 +305,11 @@ def animate(master, row, incoming, frames, commands):
         remaining = 0
         while True:
             if not master:
+                if MONO()-last_stats>=3:
+                    temp=settings.temperature()
+                    fps=thermal.fps(temp,MONO())
+                    last_stats=MONO()
+                    atomic(Path("/run/aqua-stats"),json.dumps(dict(temperature=temp,target=fps,connected=MONO()-last_remote<3,scale=settings.OPTIONS["Scale"])))
                 if deadline and MONO() >= deadline:
                     latest(commands, 1)
                     deadline = None
@@ -311,7 +321,9 @@ def animate(master, row, incoming, frames, commands):
                         deadline = stamp+remaining if remaining else None
                     if action:
                         latest(commands, action)
-                    latest(frames, (stamp, frame))
+                    if stamp>=next_frame-.005:
+                        latest(frames, (stamp, frame))
+                        next_frame=max(next_frame+1/fps,stamp)
                     continue
                 except queue.Empty:
                     if MONO()-last_remote < 3:
@@ -321,6 +333,9 @@ def animate(master, row, incoming, frames, commands):
                 remaining = schedule.until_close(config,action)
                 latest(commands, action)
                 next_check = MONO()+0.5
+            if master:
+                config.update(settings.OPTIONS)
+                config["Mode"]=settings.MODE.read_text().strip() if settings.MODE.exists() else "auto"
             outputs = row.snapshot(MONO()) if master else []
             count = 1+len(outputs)
             data = render(engine, count, config)
@@ -337,11 +352,27 @@ def animate(master, row, incoming, frames, commands):
             for index, output in enumerate(outputs, 1):
                 if output is not None:
                     latest(output, (stamp, action, remaining, tile(data, count, index)))
-            next_frame = max(next_frame+0.05, stamp)
+            counter+=1
+            if master and stamp-last_stats>=3:
+                temp=settings.temperature()
+                fps=thermal.fps(temp,stamp)
+                atomic(Path("/run/aqua-stats"),json.dumps(dict(temperature=temp,fps=round(counter/(stamp-last_stats),1),target=fps,slaves=sum(q is not None for q in outputs),slots=count,mode=config.get("Mode","auto"),scale=settings.OPTIONS["Scale"])))
+                last_stats=stamp
+                counter=0
+            next_frame = max(next_frame+1/fps, stamp)
             time.sleep(max(0, next_frame-MONO()))
 
 
 def display(screen, frames):
+    fine=settings.OPTIONS["Scale"]==150 and screen.getmaxyx()==(45,160)
+    if fine:
+        with subprocess.Popen([ROOT/"renderer","detail"],stdin=-1,stdout=-1) as proc:
+            return paint(screen,frames,proc)
+    return paint(screen,frames,None)
+
+def paint(screen,frames,proc):
+    rows,cols=(45,160) if proc else (33,120)
+    size=rows*cols*2
     curses.curs_set(0)
     screen.leaveok(True)
     for i in range(1,8):
@@ -367,9 +398,15 @@ def display(screen, frames):
             screen.touchwin()
             previous = b""
             redraw = now + 5
-        if screen.getmaxyx() != (33,120):
-            raise RuntimeError("120x33 Zeichen erforderlich")
-        for pos in range(0,SIZE,2):
+        if proc:
+            proc.stdin.write(frame)
+            proc.stdin.flush()
+            frame=proc.stdout.read(size)
+            if len(frame)!=size:
+                raise RuntimeError("Detail-Renderer beendet")
+        if screen.getmaxyx() != (rows,cols):
+            raise RuntimeError("Falsches Konsolenraster")
+        for pos in range(0,size,2):
             if previous[pos:pos+2] == frame[pos:pos+2]:
                 continue
             char, color = frame[pos:pos+2]
@@ -378,11 +415,15 @@ def display(screen, frames):
                 attr = curses.A_DIM
             elif color >= 90:
                 attr |= curses.A_BOLD
-            y,x = divmod(pos//2,120)
-            draw = screen.insch if pos==SIZE-2 else screen.addch
+            y,x = divmod(pos//2,cols)
+            draw = screen.insch if pos==size-2 else screen.addch
             draw(y,x,char if 32<=char<127 else 32,attr)
         time.sleep(max(0,stamp+DELAY-MONO()))
         screen.refresh()
+        if os.getenv("WATCHDOG_USEC") and now>=getattr(paint,"notify_at",0):
+            with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as sock:
+                sock.sendto(b"WATCHDOG=1",os.environ["NOTIFY_SOCKET"].replace("@",chr(0),1) if os.environ["NOTIFY_SOCKET"].startswith("@") else os.environ["NOTIFY_SOCKET"])
+            paint.notify_at=now+5
         previous = frame
 
 

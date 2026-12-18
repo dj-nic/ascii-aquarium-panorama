@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 import json
+from settings import OPEN,AIR,CLOSE
 import logging
 import time
 import subprocess
@@ -180,7 +181,7 @@ def update(want_weather, want_flights, boot):
                 fetch(FORECAST,STATE/"weather.json")
             except (OSError,ValueError,TypeError,KeyError,IndexError) as error:
                 logging.warning("Wetter: %s",error)
-        if 12<=now.hour<16 and (boot or want_flights) and Schedule().working(now):
+        if AIR<=now.hour*60+now.minute<CLOSE and (boot or want_flights) and Schedule().working(now):
             refresh_flights()
     finally:
         if managed:
@@ -192,10 +193,10 @@ def update(want_weather, want_flights, boot):
 
 
 def due(now, workday):
-    if not workday or not 450<=now.hour*60+now.minute<960:
+    if not workday or not OPEN<=now.hour*60+now.minute<CLOSE:
         return False,False
     return (now.minute==30,
-            now.hour>=12 and now.minute in (0,30))
+            now.hour*60+now.minute>=AIR and (now.minute in (0,30) or now.hour*60+now.minute==AIR))
 
 
 def run():
@@ -210,7 +211,7 @@ def run():
         unknown = not ready()
         # Additional LAN-only slots never activate the hotspot.
         if (not boot and not unknown and last!=slot and not flights
-                and 12<=now.hour<16 and schedule.working(now)):
+                and AIR<=now.hour*60+now.minute<CLOSE and schedule.working(now)):
             last=slot
             if time.monotonic()>=flight_retry and cable():
                 refresh_flights()

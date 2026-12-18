@@ -70,6 +70,11 @@ class PanoramaTest(unittest.TestCase):
         server.join(5)
         self.assertFalse(server.is_alive())
 
+    def test_temperature(self):
+        from settings import Thermal
+        t=Thermal()
+        for temp,sec,fps in [(69,0,20),(70,1,16),(75,2,12),(80,3,8),(78,4,8),(77,5,8),(77,34,8),(77,35,12),(71,36,12),(71,66,16),(67,67,16),(67,97,20)]:
+            self.assertEqual(t.fps(temp,sec),fps)
     def test_calendar(self):
         (self.directory/"bundesland").write_text("NI")
         (self.directory/"ruhetage.txt").write_text("2026-12-17")

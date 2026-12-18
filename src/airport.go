@@ -349,7 +349,15 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	// Ein entfernter Überflug mit Kondensstreifen für hohe Fenster.
 	if s.h >= 28 {
 		d := int(math.Mod(a.time*5, float64(s.w+90))) - 20
-		s.put(d-14, 7, dim, ". . . . ------")
+		for k := 0; k < 32; k++ {
+			if k < 12 || k%2 == 0 {
+				c := dim
+				if k < 7 {
+					c = white
+				}
+				s.put(d-1-k, 7, c, string("--.."[k/8]))
+			}
+		}
 		s.put(d, 6, blue, "|LH\\_________")
 		s.put(d, 7, white, " \\____\\___\\__)>")
 		s.put(d+6, 8, cyan, " \\__\\")
@@ -415,7 +423,24 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 			}
 		}
 	}
+	if arrival && a.index%17 == 3 && live.Alt != "ground" {
+		phase := a.elapsed / duration
+		y = ground - 2 - int(float64(ground-ceiling-2)*math.Pow(math.Abs(phase-.58)/.58, 1.3))
+		gear = phase > .38 && phase < .74
+		s.put(x+3, y-1, gold, "GO AROUND")
+	}
 	s.aircraftAt(p, x, y, arrival, gear, a.time)
+	if a.index%13 == 4 {
+		for j := 1; j < p.width-2; j++ {
+			s.put(x+j, y+p.labelY+1, lights[(j/4+a.index/13)%5], "=")
+		}
+		s.put(x+6, y+p.labelY+1, white, "* SKY *")
+	}
+	if light == 3 {
+		for j := 6; j < p.width-5; j += 3 {
+			s.put(x+j, y+p.labelY-1, gold, ".")
+		}
+	}
 	if gear {
 		if arrival {
 			s.put(x-2, y+p.labelY+1, gold, "<*")
@@ -423,12 +448,14 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 			s.put(x+p.width, y+p.labelY+1, gold, "*>")
 		}
 	}
-	s.traffic(a.time)
+	s.traffic(a.time, sky.kind())
 
 	routes := [...]string{"JFK", "MUC", "LAX", "ORD", "HND", "YVR", "BOS"}
 	city := routes[a.index%len(routes)]
 	route, phase := "FRA > "+city, "START"
-	if arrival {
+	if arrival && a.index%17 == 3 {
+		phase = "DURCHSTARTEN"
+	} else if arrival {
 		route, phase = city+" > FRA", "LANDEANFLUG"
 		if climb == 0 {
 			phase = "AUSROLLEN"
@@ -441,10 +468,11 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	if p.title == "Lufthansa Cargo" {
 		number = "LH 8402"
 	}
+	shift := int(a.time/90)%3 - 2
 	for row := 0; row < 4; row++ {
-		s.put(77, row, white, strings.Repeat(" ", 43))
+		s.put(75, row, white, strings.Repeat(" ", 45))
 	}
-	s.put(78, 0, gold, p.title+"  /  FRANKFURT")
+	s.put(78+shift, 0, gold, p.title+"  /  FRANKFURT")
 	if live.Call != "" {
 		alt, speed := "-- ft", "-- kt"
 		if live.Alt == "ground" {
@@ -459,16 +487,16 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 		if age := now.Sub(live.stamp); age > 2*time.Minute {
 			label = fmt.Sprintf("Archiv %d min", int(age.Minutes()))
 		}
-		s.put(78, 1, green, label+"  adsb.lol / ODbL")
-		s.put(78, 2, cyan, live.Call+"   "+live.Type)
-		s.put(78, 3, white, alt+"   "+speed)
+		s.put(78+shift, 1, green, label+"  adsb.lol / ODbL")
+		s.put(78+shift, 2, cyan, live.Call+"   "+live.Type)
+		s.put(78+shift, 3, white, alt+"   "+speed)
 
 	} else {
-		s.put(78, 1, gold, "DEMO  /  "+reason)
-		s.put(78, 2, cyan, number)
-		s.put(89, 2, white, route)
-		s.put(78, 3, white, p.model)
-		s.put(97, 3, gold, phase)
+		s.put(78+shift, 1, gold, "DEMO  /  "+reason)
+		s.put(78+shift, 2, cyan, number)
+		s.put(89+shift, 2, white, route)
+		s.put(78+shift, 3, white, p.model)
+		s.put(97+shift, 3, gold, phase)
 	}
 
 	s.put(0, 4, 32, strings.Repeat("-", s.w))

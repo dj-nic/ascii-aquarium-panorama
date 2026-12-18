@@ -37,16 +37,25 @@ func preview() {
 			http.Error(w, "n", 400)
 			return
 		}
-		t := time.Since(start).Seconds()
+		t := time.Since(start).Seconds() + float64(value("jump"))
 		hour := value("hour")
 		date := func(h int) time.Time { return time.Date(2026, time.Month(value("month")), 15, h, 0, 0, 0, berlin) }
+		if hour == 22 {
+			scene.options.Mode = "airport"
+		} else {
+			scene.options.Mode = "auto"
+		}
 		now := date(hour).Add(time.Duration(int(t)%60) * time.Second)
 		if hour == 0 {
 			now = time.Time{}
 		}
 		sky := Weather{true, value("code"), float64(value("temp")), 16, 45, 2, 14, date(8).Unix(), date(17).Unix()}
 		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Write(scene.draw(n, t, now, sky).packed())
+		data := scene.draw(n, t, now, sky).packed()
+		if value("scale") == 150 {
+			data = detail(data, n)
+		}
+		w.Write(data)
 	})
 	url := "http://" + listener.Addr().String()
 	fmt.Println("Panorama-Vorschau", url, "  |  Strg+C beendet die Vorschau")

@@ -18,7 +18,7 @@ if key.stat().st_size != 32:
 sources = {p.name:p.read_bytes() for p in src.iterdir()
            if p.is_file() and not p.name.startswith(".") and
            (p.suffix in {".py",".go",".mod",".sh",".ps1",".service",".timer",".html",".md"}
-            or p.name in {"COPYING","ascii-aquarium-tv","ascii-hotspot-portal"})}
+            or p.name in {"aqua","settings.json","COPYING","ascii-aquarium-tv","ascii-hotspot-portal"})}
 (out / "Anleitung-Panorama.md").write_bytes(sources["Anleitung.md"])
 for role in ["master","slave","vorschau"]:
     files = {name:sources[name] for name in ("Anleitung.md","COPYING")}
@@ -26,7 +26,7 @@ for role in ["master","slave","vorschau"]:
         files["Vorschau.exe"] = (build/"Vorschau.exe").read_bytes()
     else:
         for name, data in sources.items():
-            if name in {"wall.py","online.py","schedule.py","clockfix.py","boot.py","forget.py","install.sh",
+            if name in {"aqua","settings.json","settings.py","wall.py","online.py","schedule.py","clockfix.py","boot.py","forget.py","install.sh",
                         "abschluss.sh",f"install-{role}.sh","ascii-aquarium-tv","ascii-hotspot-portal"} or name.endswith((".service",".timer")):
                 files[name] = data
         files["renderer"] = (build/"renderer").read_bytes()

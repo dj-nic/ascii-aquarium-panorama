@@ -1,4 +1,4 @@
-# ASCIIQuarium Panorama 3
+# ASCIIQuarium Panorama 4
 
 ## Vorschau auf Windows
 
@@ -34,7 +34,7 @@ Die Software unterstützt bis zu sieben Slaves. Wie viele gleichzeitig flüssig 
 
 ## Bild und TV
 
-Der Pi gibt 1920 × 1080 bei 60 Hz aus. Die Konsole tty8 nutzt 120 × 33 Zeichen. Am 4K-TV das Bild ohne Overscan auf die volle Fläche skalieren. Das entspricht bei 3840 × 2160 einer Verdopplung je Achse. Die Schrift kann je nach TV-Bildverarbeitung weicher aussehen. Die ersten Sicherungen von config.txt und cmdline.txt liegen neben den Originalen mit der Endung .vor-ascii-aquarium.
+Der Pi gibt 1920 × 1080 bei 60 Hz aus. Die Konsole tty8 nutzt 160 × 45 Zeichen (150 %) oder 120 × 33 Zeichen (200 %). Am 4K-TV das Bild ohne Overscan auf die volle Fläche skalieren. Das entspricht bei 3840 × 2160 einer Verdopplung je Achse. Die Schrift kann je nach TV-Bildverarbeitung weicher aussehen. Die ersten Sicherungen von config.txt und cmdline.txt liegen neben den Originalen mit der Endung .vor-ascii-aquarium.
 
 An jedem Samsung Anynet+ aktivieren. Sleep-Timer und automatische Abschaltung bei Inaktivität am TV deaktivieren. Die Helligkeit am Gerät einstellen und bei Bedarf den Energiesparmodus abschalten. Der Pi steuert die Panelhelligkeit nicht. CEC sendet Image View On und Active Source zum Start sowie Standby zum Ende. Um 12 Uhr und zusätzlich alle 2 Stunden 45 Minuten ab Boot wird bei bestätigtem Einschaltzustand einmal Leiser gedrückt und losgelassen. Das kann die Lautstärke schrittweise senken. Ob der TV dadurch seinen Abschalttimer zurücksetzt, hängt vom Modell ab.
 
