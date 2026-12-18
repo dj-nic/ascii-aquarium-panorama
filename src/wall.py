@@ -203,7 +203,14 @@ def serve(row, key, alias):
             time.sleep(5)
 
 
+# Sliding sample of delivery times relative to the synchronized presentation deadline.
+delivery=collections.deque(maxlen=200)
+rtt_ms=None
+display_fps=None
+
 def follow(sock, secret, inbox):
+    global rtt_ms
+    delivery.clear()
     samples = collections.deque(maxlen=10)
     while True:
         start = MONO()
@@ -212,6 +219,7 @@ def follow(sock, secret, inbox):
         end = MONO()
         if not hmac.compare_digest(mac(secret, clock), read(sock, 16)):
             raise ValueError("Zeitabgleich")
+        rtt_ms=round((end-start)*1000,1)
         samples.append((end-start, (end+start)/2-CLOCK.unpack(clock)[0]))
         offset = min(samples)[1]
         for _ in range(100):
@@ -226,6 +234,7 @@ def follow(sock, secret, inbox):
             frame = decoder.decompress(payload, SIZE+1)
             if not decoder.eof or len(frame) != SIZE or not abs(stamp+offset-MONO()) < 2:
                 raise ValueError("Veraltetes oder defektes Bild")
+            delivery.append(MONO()>stamp+offset+DELAY)
             latest(inbox, (stamp+offset, action, remaining, frame))
 
 
@@ -314,7 +323,10 @@ def animate(master, row, incoming, frames, commands):
                     temp=settings.temperature()
                     fps=thermal.fps(temp,MONO())
                     last_stats=MONO()
-                    atomic(Path("/run/aqua-stats"),json.dumps(dict(temperature=temp,target=fps,connected=MONO()-last_remote<3,scale=settings.OPTIONS["Scale"])))
+                    samples=list(delivery)
+                    atomic(Path("/run/aqua-stats"),json.dumps(dict(temperature=temp,target=fps,
+                        connected=MONO()-last_remote<3,scale=SCALE,fps=display_fps,rtt=rtt_ms,
+                        late=round(100*sum(samples)/len(samples),1) if samples else None)))
                 if deadline and MONO() >= deadline:
                     latest(commands, 1)
                     deadline = None
@@ -375,6 +387,9 @@ def animate(master, row, incoming, frames, commands):
 
 
 def display(screen, frames):
+    global display_fps
+    measured=None
+    painted=0
     rows,cols=(45,160) if SCALE==150 else (33,120)
     size=rows*cols*2
     curses.curs_set(0)
@@ -414,6 +429,13 @@ def display(screen, frames):
             draw(y,x,char if 32<=char<127 else 32,attr)
         time.sleep(max(0,stamp+DELAY-MONO()))
         screen.refresh()
+        if measured is None:
+            measured=now
+        else:
+            painted+=1
+            if now-measured>=3:
+                display_fps=round(painted/(now-measured),1)
+                measured,painted=now,0
         if os.getenv("WATCHDOG_USEC") and now>=notify_at:
             with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as sock:
                 sock.sendto(b"WATCHDOG=1",os.environ["NOTIFY_SOCKET"].replace("@",chr(0),1) if os.environ["NOTIFY_SOCKET"].startswith("@") else os.environ["NOTIFY_SOCKET"])

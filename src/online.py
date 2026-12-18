@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 import json
+import unicodedata
 from settings import OPEN,AIR,CLOSE
 import logging
 import time
@@ -8,7 +9,7 @@ from pathlib import Path
 from datetime import datetime
 import urllib.request
 import urllib.error
-from schedule import ZONE, STATE, SYNC, Schedule, weather
+from schedule import ZONE, STATE, SYNC, Schedule, weather, WARNINGS
 from wall import atomic
 from clockfix import ready, synchronize
 
@@ -45,6 +46,30 @@ def fetch(url, path):
     atomic(path,payload)
     logging.info("Aktualisiert: %s",path.name)
 
+
+DWD="https://www.dwd.de/DWD/warnungen/warnapp/json/warnings.json"
+
+def parse_dwd(payload):
+    prefix="warnWetter.loadWarnings("
+    raw=payload.strip()
+    if not raw.startswith(prefix) or not raw.endswith(");"):
+        raise ValueError("DWD-Format")
+    data=json.loads(raw[len(prefix):-2])
+    items=[]
+    for a in data["warnings"].get("103403000",[]):
+        event=str(a["event"]).replace("\u00dc","UE").replace("\u00d6","OE").replace("\u00c4","AE")
+        event=unicodedata.normalize("NFKD",event).encode("ascii","ignore").decode()
+        event=" ".join(event.split())[:46]
+        items.append(dict(start=int(a["start"]),end=int(a["end"]),level=int(a["level"]),event=event))
+    return dict(time=int(data["time"]),items=items)
+
+def refresh_warnings():
+    try:
+        with urllib.request.urlopen(DWD,timeout=8) as response:
+            data=parse_dwd(response.read(8*1024*1024).decode())
+        atomic(WARNINGS,json.dumps(data))
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError) as error:
+        logging.warning("DWD: %s",error)
 
 flight_retry = 0
 failures = 0
@@ -183,6 +208,7 @@ def update(want_weather, want_flights, boot):
                 logging.warning("Wetter: %s",error)
         if AIR<=now.hour*60+now.minute<CLOSE and (boot or want_flights) and Schedule().working(now):
             refresh_flights()
+        refresh_warnings()
     finally:
         if managed:
             if not ready():
@@ -204,11 +230,17 @@ def run():
     boot = True
     last = None
     retry = 0
+    checked=None
     while True:
         now = datetime.now(ZONE)
         slot = now.strftime("%Y%m%d%H%M")
         forecast, flights = due(now,schedule.working(now))
         unknown = not ready()
+        if (not boot and not unknown and checked!=slot and now.minute%5==0
+                and not (forecast or flights) and OPEN<=now.hour*60+now.minute<CLOSE and schedule.working(now)):
+            checked=slot
+            if cable():
+                refresh_warnings()
         # Additional LAN-only slots never activate the hotspot.
         if (not boot and not unknown and last!=slot and not flights
                 and AIR<=now.hour*60+now.minute<CLOSE and schedule.working(now)):

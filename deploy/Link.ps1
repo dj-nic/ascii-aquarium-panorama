@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 $repo = 'dj-nic/ascii-aquarium-panorama'
-$release = gh api "repos/$repo/releases/tags/v4.1.1" | ConvertFrom-Json
+$release = gh api "repos/$repo/releases/tags/v4.2.0" | ConvertFrom-Json
 $asset = ($release.assets | Where-Object name -eq "master.tar.xz").url
 if (!$asset -or !$asset.StartsWith("https://api.github.com/repos/$repo/releases/assets/")) {throw 'Release fehlt'}
 $handler = [Net.Http.HttpClientHandler]::new()

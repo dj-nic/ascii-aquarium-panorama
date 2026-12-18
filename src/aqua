@@ -4,7 +4,7 @@ from pathlib import Path
 from datetime import datetime
 import urllib.request
 sys.path.insert(0,"/opt/aquawall")
-version="v4.1.1"
+version="v4.2.0"
 def run(*args):
     return subprocess.run(args,check=True)
 cmd=sys.argv[1] if len(sys.argv)>1 else "status"
@@ -12,7 +12,7 @@ role=Path("/etc/aquawall/role").read_text().strip()
 units=["ascii-aquarium.service"]
 if role=="master":
     units.append("aquawall-online.service")
-if cmd in ("versions","update-all"):
+if cmd in ("versions","update-all","slave-status"):
     if os.geteuid():
         os.execvp("sudo",["sudo","/usr/local/bin/aqua",cmd])
     if role!="master":sys.exit("Am Master ausführen")
@@ -21,7 +21,7 @@ if cmd in ("versions","update-all"):
         print("Fortschritt: journalctl -fu aqua-distribute")
     else:
         import btupdate
-        btupdate.update_all(True)
+        btupdate.update_all(True,metrics=cmd=="slave-status")
     sys.exit()
 if cmd=="update":
     repo="dj-nic/ascii-aquarium-panorama"
@@ -82,6 +82,12 @@ elif cmd in ("status","diagnose"):
     print("Panorama",version,role)
     p=Path("/run/aqua-stats")
     if p.exists():print("Messung vor",round(time.time()-p.stat().st_mtime),"s",json.loads(p.read_text()))
+    if role=="master":
+        if os.geteuid():
+            subprocess.run(["sudo","/usr/local/bin/aqua","slave-status"])
+        else:
+            import btupdate
+            btupdate.update_all(True,metrics=True)
     import clockfix
     print("Zeit",datetime.now(),"NTP" if clockfix.NTP.exists() else "HTTPS" if clockfix.ready() else "unbestätigt")
     for name in ("/var/lib/aquawall/weather.json","/run/aquawall/flights.json"):

@@ -1,5 +1,5 @@
 [Unit]
-Description=ASCIIQuarium Panorama 4.1.1
+Description=ASCIIQuarium Panorama 4.2.0
 Wants=bluetooth.service
 After=bluetooth.service console-setup.service systemd-vconsole-setup.service
 StartLimitIntervalSec=0

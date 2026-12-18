@@ -92,6 +92,39 @@ class PanoramaTest(unittest.TestCase):
         t=Thermal()
         for temp,sec,fps in [(69,0,20),(70,1,16),(75,2,12),(80,3,8),(78,4,8),(77,5,8),(77,34,8),(77,35,12),(71,36,12),(71,66,16),(67,67,16),(67,97,20)]:
             self.assertEqual(t.fps(temp,sec),fps)
+    def test_dwd(self):
+        now=datetime(2026,12,15,12,tzinfo=schedule.ZONE)
+        stamp=int(now.timestamp()*1000)
+        alert=dict(start=stamp-100,end=stamp+90000,level=3,event="GEWITTER")
+        data=dict(time=stamp,warnings={"103458000":[dict(alert,level=4)],"103403000":[alert,dict(alert,level=2)]})
+        path=self.directory/"dwd"
+        with patch.object(schedule,"WARNINGS",path):
+            path.write_text(json.dumps(online.parse_dwd("warnWetter.loadWarnings("+json.dumps(data)+");")))
+            self.assertEqual(schedule.warning(now)["Level"],3)
+            self.assertFalse(schedule.warning(now.replace(minute=2)))
+            self.assertFalse(schedule.warning(now.replace(hour=13,minute=1)))
+            with self.assertRaises(ValueError):
+                online.parse_dwd("<html>Portal</html>")
+
+    def test_metrics(self):
+        import btupdate
+        with tempfile.TemporaryDirectory() as folder:
+            stats=Path(folder)/"aqua-stats"
+            stats.write_text(json.dumps(dict(connected=True,temperature=61,fps=19.5,rtt=13,late=2)))
+            a,b=socket.socketpair()
+            self.addCleanup(a.close)
+            self.addCleanup(b.close)
+            def server():
+                btupdate.receive(btupdate.Stream(a,b"test",True))
+            with patch.object(btupdate,"Path",return_value=stats):
+                wall.daemon(server)
+                client=btupdate.Stream(b,b"test",False)
+                self.assertEqual(client.recv().decode(),btupdate.VERSION)
+                client.send(b"metrics")
+                line=btupdate.format_metrics(json.loads(client.recv()))
+                for field in ("61 C","19.5 FPS","13 ms","2 %"):
+                    self.assertIn(field,line)
+
     def test_calendar(self):
         (self.directory/"bundesland").write_text("NI")
         (self.directory/"ruhetage.txt").write_text("2026-12-17")
@@ -109,6 +142,14 @@ class PanoramaTest(unittest.TestCase):
         for day,expected in [(15,15),(17,0),(19,0),(25,0)]:
             now=datetime(2026,12,day,15,59,45,tzinfo=schedule.ZONE)
             self.assertEqual(plan.until_close({"Now":int(now.timestamp())},plan.action(now)),expected)
+        for minute,expected in [(30,True),(34,True),(35,False)]:
+            now=datetime(2026,12,15,7,minute,59,tzinfo=schedule.ZONE)
+            self.assertEqual(plan.panels(now,plan.action(now))["Morning"],expected)
+        for day,next_day,greeting in [(18,21,"Wochenende"),(24,28,"Weihnachten"),(16,18,"Feierabend")]:
+            now=datetime(2026,12,day,15,58,tzinfo=schedule.ZONE)
+            panels=plan.panels(now,plan.action(now))
+            self.assertIn(greeting,panels["Farewell"])
+            self.assertIn(str(next_day)+".12.2026 um 07:30",panels["NextOpen"])
         slots=[online.due(datetime(2026,12,15,h,m),True) for h in range(24) for m in range(60)]
         self.assertEqual(sum(a for a,b in slots),9)
         self.assertEqual(sum(b for a,b in slots),8)

@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"fmt"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -23,6 +24,8 @@ func preview() {
 	}
 	scenes := map[int]*Scene{150: {}, 200: {}}
 	var lock sync.Mutex
+	lastHour := -1
+	var since float64
 	start := time.Now()
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -37,14 +40,24 @@ func preview() {
 			http.Error(w, "n", 400)
 			return
 		}
-		t := time.Since(start).Seconds() + float64(value("jump"))
+		t := time.Since(start).Seconds()
 		scale := value("scale")
 		if scale != 200 {
 			scale = 150
 		}
 		scene := scenes[scale]
-		scene.options.Scale = scale
+		scene.options = Request{Scale: scale}
 		hour := value("hour")
+		if lastHour != hour {
+			since = t
+			lastHour = hour
+			*scene = Scene{options: Request{Scale: scale}}
+		}
+		if hour == 8 || hour == 14 || hour == 12 || hour == 16 {
+			t -= since
+		} else {
+			t += float64(value("jump"))
+		}
 		date := func(h int) time.Time { return time.Date(2026, time.Month(value("month")), 15, h, 0, 0, 0, berlin) }
 		if hour == 22 {
 			scene.options.Mode = "airport"
@@ -56,6 +69,34 @@ func preview() {
 			now = time.Time{}
 		}
 		sky := Weather{true, value("code"), float64(value("temp")), 16, 45, 2, 14, date(8).Unix(), date(17).Unix()}
+		switch hour {
+		case 7:
+			now = now.Add(30 * time.Minute)
+			scene.options.Morning = true
+		case 16:
+			scene.options.ClosingSeconds = 120 - int(t)%120
+			now = date(16).Add(-time.Duration(scene.options.ClosingSeconds) * time.Second)
+			scene.options.Farewell = "Schoenen Feierabend!"
+			scene.options.NextOpen = date(7).AddDate(0, 0, 1).Add(30 * time.Minute).Format("02.01.2006 um 15:04 Uhr")
+		case 11:
+			scene.options.Warning = Warning{3, "BEISPIEL - GEWITTER", "heute 14:00"}
+		case 12:
+			sec := int(t) % 16
+			if sec < 3 {
+				now = date(12).Add(time.Duration(sec-3) * time.Second)
+			}
+		case 8, 14:
+			width, _ := grid(scale)
+			length := width + width/3
+			duration := float64(width*n+length) / 18
+			age := math.Mod(t+duration/2, duration)
+			timer := event{start: t - age, next: t + 60}
+			if hour == 8 {
+				scene.extras.blueWhale = timer
+			} else {
+				scene.extras.jumbo = timer
+			}
+		}
 		w.Header().Set("Content-Type", "application/octet-stream")
 		data := scene.draw(n, t, now, sky).packed()
 

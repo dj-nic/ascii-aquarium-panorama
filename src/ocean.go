@@ -32,7 +32,7 @@ func (e *event) age(t, lo, hi float64) float64 {
 	return t - e.start
 }
 
-type extras struct{ ufo, whale, balloon, zeppelin, treasure, eventSea event }
+type extras struct{ jumbo, blueWhale, ufo, whale, balloon, zeppelin, treasure, eventSea event }
 
 func (s screen) reef(t float64, w Weather, now time.Time) {
 	floor := s.h - 2

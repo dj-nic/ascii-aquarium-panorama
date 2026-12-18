@@ -12,15 +12,15 @@ func TestClosingClock(t *testing.T) {
 			var a Scene
 			a.options.Scale = scale
 			end := time.Date(2026, 12, 17, 16, 30, 0, 0, berlin)
-			for _, sec := range []int{16, 15, 12, 1, 0} {
+			for _, sec := range []int{121, 120, 60, 15, 1, 0} {
 				a.options.ClosingSeconds = sec
 				now := end.Add(-time.Duration(sec) * time.Second)
-				s := a.draw(n, 20-float64(sec), now, Weather{Valid: true})
+				s := a.draw(n, 150-float64(sec), now, Weather{Valid: true})
 				raw := text(s)
 				if sec == 0 && strings.TrimSpace(raw) != "" {
 					t.Fatal("standby flash")
 				}
-				if sec == 0 || sec == 16 {
+				if sec == 0 || sec == 121 {
 					if strings.Contains(raw, "Standby") {
 						t.Fatal(sec)
 					}
@@ -29,7 +29,7 @@ func TestClosingClock(t *testing.T) {
 				if strings.Count(raw, "Ende der Anzeigezeit um 16:30 Uhr") != n || strings.Count(raw, "Automatischer Standby") != n || strings.Contains(raw, "OLDENBURG") {
 					t.Fatal(scale, n, sec)
 				}
-				if sec == 1 && !strings.Contains(raw, "in 1 Sekunde ") {
+				if sec == 1 && !strings.Contains(raw, "in 00:01 ") {
 					t.Fatal("singular")
 				}
 				width := s.w / n

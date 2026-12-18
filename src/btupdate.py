@@ -13,7 +13,7 @@ import tarfile
 import tempfile
 import time
 
-VERSION = "4.1.1"
+VERSION = "4.2.0"
 ROOT = Path("/opt/aquawall")
 STATE = Path("/var/lib/aquawall")
 CACHE = STATE/"release"
@@ -72,7 +72,17 @@ class Stream:
 
 def receive(stream):
     stream.send(VERSION.encode())
-    if stream.recv()!=b"offer":
+    request=stream.recv()
+    if request==b"metrics":
+        stats=Path("/run/aqua-stats")
+        try:
+            values=json.loads(stats.read_text())
+            values["age"]=round(time.time()-stats.stat().st_mtime)
+        except (OSError,ValueError):
+            values={}
+        stream.send(json.dumps(values).encode())
+        return
+    if request!=b"offer":
         return
     folder=STATE/"incoming"
     folder.mkdir(mode=0o700,exist_ok=True)
@@ -167,13 +177,28 @@ def send(stream,progress):
     return None
 
 
-def update_all(status_only=False):
+def format_metrics(values):
+    def metric(name,unit):
+        x=values.get(name)
+        return f"{x:g} {unit}" if type(x) in (float,int) else "--"
+    link="Bildstrom getrennt"
+    if type(values.get("age")) not in (float,int) or not 0<=values["age"]<=10:
+        return "keine aktuelle Messung"
+    if values.get("connected"):
+        link=f"Bluetooth RTT {metric('rtt','ms')} | verspaetet {metric('late','%')}"
+    return f"{metric('temperature','C')} | {metric('fps','FPS')} | {link} | vor {metric('age','s')}"
+
+def update_all(status_only=False,metrics=False):
     from wall import radio
     if Path("/etc/aquawall/role").read_text().strip()!="master":
         raise SystemExit("Nur auf dem Master")
     key=Path("/etc/aquawall/key").read_bytes()
     lock=open("/run/aqua-distribution.lock","w")
-    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    try:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("Bluetooth-Update oder Abfrage aktiv. Bitte spaeter erneut versuchen.")
+        return
     row=STATE/"row.json"
     peers=json.loads(row.read_text()) if row.exists() else []
     print("Master",VERSION,"Slaves",len(peers),flush=True)
@@ -186,8 +211,13 @@ def update_all(status_only=False):
                 if query:
                     v=stream.recv().decode()
                     number(v)
+                    if metrics and number(v)>=(4,2,0):
+                        stream.send(b"metrics")
+                        data=json.loads(stream.recv())
+                        if not isinstance(data,dict): raise ValueError("Messdaten")
+                        return v+" | "+format_metrics(data)
                     stream.send(b"status")
-                    return v
+                    return v+" | Messwerte ab 4.2" if metrics else v
                 return send(stream,lambda pct:print("Slave",i,str(pct)+"%",flush=True))
         try:
             v=contact(True)
@@ -212,7 +242,7 @@ def update_all(status_only=False):
             else:
                 raise RuntimeError("Start nicht bestaetigt, Reihe angehalten")
             print("Slave",i,v,"OK",flush=True)
-        except OSError as exc:
+        except (OSError,ValueError) as exc:
             print("Slave",i,"nicht erreichbar oder noch ohne SD-Update",exc,flush=True)
             if not status_only: raise
 

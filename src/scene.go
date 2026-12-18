@@ -208,10 +208,11 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 	winter := !now.IsZero() && (now.Month() == 12 || now.Month() <= 2)
 	width, height := grid(a.options.Scale)
 	s := screen{width * n, height, make([]cell, width*n*height), winter}
-	if !now.IsZero() && a.options.ClosingSeconds > 0 && a.options.ClosingSeconds <= 15 {
+	if !now.IsZero() && a.options.ClosingSeconds > 0 && a.options.ClosingSeconds <= 120 {
 		a.closingAt = now.Add(time.Duration(a.options.ClosingSeconds) * time.Second)
 		for i := 0; i < n; i++ {
-			s.closing(now, i*width, width, a.options.ClosingSeconds)
+			s.closing(now, i*width, width, a.options)
+			s.warning(i*width, width, a.options.Warning)
 		}
 		return s
 	}
@@ -220,6 +221,13 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 		return s
 	}
 	a.closingAt = time.Time{}
+	if !now.IsZero() && a.options.Morning {
+		for i := 0; i < n; i++ {
+			s.morning(now, i*width, width, w)
+			s.warning(i*width, width, a.options.Warning)
+		}
+		return s
+	}
 	start, end := a.options.AirportStart, a.options.Close
 	if end == 0 {
 		start, end = 720, 960
@@ -333,6 +341,21 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 			}
 		}
 	}
+	if n > 1 {
+		s.giant(t, freq, width, air, &a.extras)
+	}
+	if air != a.wasAirport {
+		a.transition = t
+		a.wasAirport = air
+	}
+	elapsed := t - a.transition
+	if air && len(a.old) == len(s.pixels) && elapsed >= 0 && elapsed < 10 {
+		s.drain(a.old, elapsed)
+	} else if air {
+		a.old = nil
+	} else {
+		a.old = append(a.old[:0], s.pixels...)
+	}
 	for i := 0; i < n; i++ {
 		x := i*width + (width-38)/2
 		if i == 0 {
@@ -341,20 +364,7 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 			x = i*width + width - 39
 		}
 		s.info(now, w, t, x+int(t/90)%3-1)
-	}
-	if air != a.wasAirport {
-		a.transition = t
-		a.wasAirport = air
-	}
-	// Geordnete Überblendung der Zeichen ohne flackernde Zufallswerte.
-	if len(a.old) == len(s.pixels) && t-a.transition < 1.2 {
-		for i := range s.pixels {
-			if float64((i*37+i/s.w*17)%100) > 100*(t-a.transition)/1.2 {
-				s.pixels[i] = a.old[i]
-			}
-		}
-	} else {
-		a.old = s.pixels
+		s.warning(i*width, width, a.options.Warning)
 	}
 	return s
 }

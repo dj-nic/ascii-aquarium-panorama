@@ -8,7 +8,14 @@ import (
 	"time"
 )
 
+type Warning struct {
+	Level        int
+	Event, Until string
+}
 type Request struct {
+	Morning             bool
+	Farewell, NextOpen  string
+	Warning             Warning
 	Count, Scale        int
 	Mode                string
 	Speed, Events       float64

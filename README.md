@@ -1,4 +1,6 @@
-# ASCII Aquarium Panorama 4.1
+# ASCII Aquarium Panorama 4.2
+
+[Version 4.2 installieren, Tagesablauf, DWD und Slave-Diagnose](docs/Panorama42.md)
 
 [4.1 installieren und per Bluetooth aktualisieren](docs/Panorama41.md)
 
@@ -15,7 +17,9 @@ Eine durchgehende ASCII-Szene für einen oder mehrere Fernseher. Ein Raspberry P
 | Berliner Zeit | Anzeige und TV-Steuerung |
 | --- | --- |
 | 07:30 | HDMI-CEC weckt die Fernseher. Das Aquarium läuft mit 130 % Tempo. |
+| 07:30 bis 07:35 | Begrüßung mit Datum, Uhr und Tageswetter. |
 | 12:00 | Die Szene wechselt zum Flughafen Frankfurt. Der Pi sendet bei bestätigtem Einschaltzustand einmal „Leiser“. |
+| 15:58 | Abschaltanzeige mit nächstem Betriebsbeginn. |
 | 16:00 | Die Fernseher erhalten ein Standby-Signal. |
 
 Der Zeitplan gilt montags bis freitags außer an Feiertagen in Niedersachsen und zusätzlich eingetragenen Ruhetagen. Ohne bestätigte Uhrzeit läuft das Aquarium ohne Uhr und ohne automatisches Aufwecken. Bei verfügbaren Wetterdaten wechselt die Anzeige rechts jede Minute für 15 Sekunden zur Vorhersage. Die Dekoration wechselt mit der Jahreszeit.
