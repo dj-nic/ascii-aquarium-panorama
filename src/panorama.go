@@ -44,25 +44,22 @@ func (s screen) giant(t, freq float64, width int, air bool, e *extras) {
 			continue
 		}
 		if air {
-			// A swept fin, two passenger decks and a tapered nose.
-			fin := 0
-			if u < .22 {
-				fin = max(0, 7-int(math.Abs(u-.07)*64))
-			}
+			// The 747 upper deck ends just behind the forward cabin.
 			h := min(3, min(j/7, (length-j)/4))
-			for k := -h - fin; k <= h; k++ {
+			roof := h + max(0, min(2, (j-length*61/100)/3, (length-7-j)/3))
+			for k := -roof; k <= h; k++ {
 				mark, c := " ", white
 				switch {
-				case k < -h:
-					mark, c = "/", blue
-				case k == -h || k == h:
-					mark = "="
-				case k == 1:
-					mark, c = "-", cyan
-				case u > .91 && k == -1:
+				case k == -roof:
+					mark = "_"
+				case k == h:
+					mark, c = "=", 37
+				case k == 2:
+					mark, c = "-", blue
+				case u > .91 && k == -2:
 					mark, c = "#", gold
-				case j%4 == 0 && (k == -2 || k == 0):
-					mark, c = "o", gold
+				case j%4 == 0 && (k == -4 || k == 0) && h >= 2:
+					mark, c = "o", white
 				}
 				s.put(col, y+k, c, mark)
 			}
@@ -88,12 +85,30 @@ func (s screen) giant(t, freq float64, width int, air bool, e *extras) {
 		}
 	}
 	if air {
-		s.put(x+length/4, y, white, " PANORAMA   /   747 ")
+		// Classic blue fin with a gold ASCII roundel and stylised bird.
+		for r := 0; r < 8; r++ {
+			s.put(x+3+r, y-10+r, blue, "/"+strings.Repeat("#", 14+2*r)+"\\")
+		}
+		s.art(x+10, y-9, gold,
+			"    .------.   ",
+			"  /   __    \\ ",
+			" (   \\\\ '--.  )",
+			" ( ---\\____> )",
+			"  \\        /  ",
+			"    '------'   ")
+		s.put(x+length/4, y-1, white, " Boeing 747-8 ")
+		s.put(x+length/4, y, blue, "  - LH -  ")
+		label := x + length*3/4
+		s.art(label-19, y-3, blue,
+			"|   | | |-- --- | |  /\\  |\\ | /--  /\\ ",
+			"|   | | |-   |  |-| /--\\ | \\| '-- /--\\",
+			"|__ |_| |    |  | | |  | |  | __/ |  |")
+		s.put(label-5, y+1, white, " Lufthansa ")
 		for r := 0; r < 6; r++ {
 			s.put(x+length/2-r*5, y+1+r, white, "/"+strings.Repeat("=", 29-r*4)+"\\")
 		}
 		for _, dx := range []int{-16, -4} {
-			s.art(x+length/2+dx, y+5, cyan, ".======.", "(______)")
+			s.art(x+length/2+dx, y+5, blue, ".======.", "(______)")
 		}
 		s.put(x+length-7, y, red, "*")
 	} else {

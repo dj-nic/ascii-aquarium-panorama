@@ -46,6 +46,13 @@ func TestWaterAndGiants(t *testing.T) {
 			clear(s.pixels)
 			timer := event{start: 0, next: 999}
 			s.giant(float64(w+w*2/3)/18, 1, w, air, &extras{blueWhale: timer, jumbo: timer})
+			if air {
+				for _, label := range []string{"Lufthansa", "Boeing 747-8", "LH"} {
+					if strings.Count(text(s), label) != 1 {
+						t.Fatal(scale, label)
+					}
+				}
+			}
 			for _, x := range []int{w - 1, w} {
 				visible := false
 				for y := 0; y < h; y++ {
