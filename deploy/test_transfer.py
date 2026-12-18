@@ -13,7 +13,7 @@ import btupdate as sender
 spec=importlib.util.spec_from_file_location("receiver",repo/"src/btupdate.py")
 receiver=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(receiver)
-receiver.VERSION="4.2.1"
+receiver.VERSION="4.3.0"
 receiver.PUBLIC=sender.PUBLIC=repo/"src/release.pub"
 sender.CACHE=repo/"outputs"
 key=b"test-group"

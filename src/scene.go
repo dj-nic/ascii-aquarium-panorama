@@ -202,6 +202,7 @@ type Scene struct {
 	lastRead   int64
 	trip       int
 	selected   feed
+	shown      map[string]time.Time
 }
 
 func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
@@ -292,7 +293,7 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 		idx := int(t / duration)
 		if a.trip != idx+1 || !a.wasAirport {
 			a.trip = idx + 1
-			a.selected = a.data
+			a.selected = a.nextFlight(idx, now)
 		}
 		s.runway(airport{index: idx, elapsed: math.Mod(t, duration), time: t, data: a.selected}, now, w)
 	} else {

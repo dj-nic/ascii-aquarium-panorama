@@ -77,3 +77,54 @@ func TestFraSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestNoFlightReplay(t *testing.T) {
+	now := time.Date(2026, 12, 17, 13, 0, 0, 0, berlin)
+	first := report{Call: "DLH123", stamp: now, Route: "FRA>HAM"}
+	a := Scene{data: feed{list: []report{first}}}
+	if got := a.nextFlight(0, now); len(got.list) != 1 {
+		t.Fatal(got)
+	}
+	for i := 1; i <= 100; i++ {
+		at := now.Add(time.Duration(i) * 21 * time.Second)
+		first.stamp = at
+		first.Alt = float64(i * 100)
+		a.data.list = []report{first, first}
+		got := a.nextFlight(i, at)
+		if !got.waiting || len(got.list) != 0 {
+			t.Fatal("replay", i)
+		}
+	}
+	second := report{Call: "EWG456", stamp: first.stamp}
+	a.data.list = append(a.data.list, second)
+	if got := a.nextFlight(101, second.stamp); len(got.list) != 1 || got.list[0].Call != second.Call {
+		t.Fatal(got)
+	}
+	first.stamp = first.stamp.Add(31 * time.Minute)
+	a.data.list = []report{first}
+	if got := a.nextFlight(102, first.stamp); len(got.list) != 1 {
+		t.Fatal("new visit", got)
+	}
+}
+
+func TestNoDemoWhileWaiting(t *testing.T) {
+	for _, scale := range []int{150, 200} {
+		now := time.Date(2026, 12, 17, 13, 0, 0, 0, berlin)
+		a := Scene{options: Request{Scale: scale}, wasAirport: true, lastRead: now.Unix()}
+		a.data.list = []report{{Call: "DLH123", stamp: now}}
+		for _, sec := range []int{0, 10, 20, 21, 30, 42} {
+			at := now.Add(time.Duration(sec) * time.Second)
+			a.lastRead = at.Unix()
+			raw := text(a.draw(2, float64(sec), at, Weather{}))
+			if strings.Contains(raw, "DEMO") || strings.Contains(raw, "DLH123") != (sec < 21) || strings.Contains(raw, "Warte auf neuen Flug") != (sec >= 21) {
+				t.Fatal(scale, sec)
+			}
+		}
+		a.data = feed{status: "kein Signal"}
+		at := now.Add(63 * time.Second)
+		a.lastRead = at.Unix()
+		if !strings.Contains(text(a.draw(2, 63, at, Weather{})), "DEMO") {
+			t.Fatal("fallback")
+		}
+	}
+}

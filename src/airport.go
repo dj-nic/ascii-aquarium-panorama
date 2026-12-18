@@ -105,8 +105,9 @@ type report struct {
 }
 
 type feed struct {
-	list   []report
-	status string
+	waiting bool
+	list    []report
+	status  string
 }
 
 var callPattern = regexp.MustCompile("^[A-Z]{3}[0-9][A-Z0-9]{0,4}$")
@@ -357,9 +358,18 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	if s.winter {
 		s.festive(a.time)
 	}
+	s.put(0, 4, 32, strings.Repeat("-", s.w))
+	for i := 1; s.winter && i < s.w; i += 4 {
+		s.put(i, 4, []int{red, gold, green, white}[(i/4+int(a.time*2))%4], "o")
+	}
+	if a.data.waiting {
+		s.traffic(a.time, sky.kind())
+		s.flightPanels([4]string{"FRANKFURT", "Lufthansa Group", "Warte auf neuen Flug", ""}, true, a.time)
+		return
+	}
 	live, reason := a.current(now)
 	// Ein entfernter Überflug mit Kondensstreifen für hohe Fenster.
-	if s.h >= 28 {
+	if live.Call == "" && s.h >= 28 {
 		d := int(math.Mod(a.time*5, float64(s.w+90))) - 20
 		for k := 0; k < 32; k++ {
 			if k < 12 || k%2 == 0 {
@@ -485,9 +495,5 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 		s.flightPanels(live.flightLines(now), true, a.time)
 	} else {
 		s.flightPanels([4]string{p.title + " / FRANKFURT", "DEMO / " + reason, number + "   " + route, p.model + "  " + phase}, false, a.time)
-	}
-	s.put(0, 4, 32, strings.Repeat("-", s.w))
-	for i := 1; s.winter && i < s.w; i += 4 {
-		s.put(i, 4, []int{red, gold, green, white}[(i/4+int(a.time*2))%4], "o")
 	}
 }

@@ -73,6 +73,40 @@ func (p report) movement() (string, int) {
 	return "REGION", 4
 }
 
+// Only a new observation advances the last sighting. Reading the same
+// cached report for another animation must not prolong its lifetime.
+func (a *Scene) nextFlight(index int, now time.Time) feed {
+	if a.shown == nil {
+		a.shown = make(map[string]time.Time)
+	}
+	const absence = 30 * time.Minute
+	for call, last := range a.shown {
+		if now.Sub(last) > absence {
+			delete(a.shown, call)
+		}
+	}
+	available := feed{status: a.data.status}
+	for _, p := range a.data.list {
+		if now.Sub(p.stamp) > absence || p.airline().name == "" {
+			continue
+		}
+		if last, seen := a.shown[p.Call]; seen {
+			if p.stamp.After(last) {
+				a.shown[p.Call] = p.stamp
+			}
+			available.waiting = true
+			continue
+		}
+		available.list = append(available.list, p)
+	}
+	if len(available.list) == 0 {
+		return available
+	}
+	flight, _ := (airport{index: index, data: available}).current(now)
+	a.shown[flight.Call] = now
+	return feed{list: []report{flight}}
+}
+
 func (a airport) current(now time.Time) (report, string) {
 	if len(a.data.list) == 0 {
 		return report{}, a.data.status
