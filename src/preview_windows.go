@@ -73,6 +73,12 @@ func preview() {
 		case 7:
 			now = now.Add(30 * time.Minute)
 			scene.options.Morning = true
+		case 15:
+			rate, gs := -830., 155.
+			scene.lastRead = now.Unix()
+			scene.wasAirport = true
+			scene.data = feed{list: []report{{example: true, Call: "EWG123", Type: "A320", Route: "DUS>FRA", Alt: 2500., Rate: &rate, Speed: &gs, stamp: now}}}
+			t += 10
 		case 16:
 			scene.options.ClosingSeconds = 120 - int(t)%120
 			now = date(16).Add(-time.Duration(scene.options.ClosingSeconds) * time.Second)

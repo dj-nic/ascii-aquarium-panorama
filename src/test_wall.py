@@ -125,6 +125,27 @@ class PanoramaTest(unittest.TestCase):
                 for field in ("61 C","19.5 FPS","13 ms","2 %"):
                     self.assertIn(field,line)
 
+    def test_route_and_ground_transitions(self):
+        def sample(alt):
+            return dict(ac=[dict(flight="EWG123 ",hex="abc123",dst=1,seen_pos=0,alt_baro=alt)])
+        with patch.object(online,"previous",{}),patch.object(online,"routes",{}),patch.object(online,"route_retry",0),patch.object(online,"lookup_route",return_value="FRA>DUS") as request:
+            online.enrich(sample("ground"),1000)
+            up=sample(1700)
+            online.enrich(up,1060)
+            self.assertEqual(up["ac"][0]["observed"],"START")
+            self.assertEqual(up["ac"][0]["route"],"FRA>DUS")
+            down=sample("ground")
+            online.enrich(down,1120)
+            self.assertEqual(down["ac"][0]["observed"],"LANDUNG")
+            request.assert_called_once_with("EWG123")
+            later=sample(1800)
+            online.enrich(later,3100)
+            self.assertNotIn("observed",later["ac"][0])
+        with patch.object(online,"previous",{}),patch.object(online,"routes",{}),patch.object(online,"route_retry",0),patch.object(online,"lookup_route",side_effect=OSError("proxy blocked")):
+            data=sample(1500)
+            online.enrich(data,1000)
+            self.assertNotIn("route",data["ac"][0])
+
     def test_calendar(self):
         (self.directory/"bundesland").write_text("NI")
         (self.directory/"ruhetage.txt").write_text("2026-12-17")

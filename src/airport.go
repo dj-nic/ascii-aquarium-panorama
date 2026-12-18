@@ -89,13 +89,19 @@ const duration = 21.0
 // https://opendatacommons.org/licenses/odbl/1-0/
 // Fester Suchkreis um Frankfurt, 40 nautische Meilen. Keine Standortermittlung.
 type report struct {
-	Call  string      `json:"flight"`
-	Type  string      `json:"t"`
-	Alt   interface{} `json:"alt_baro"`
-	Speed *float64    `json:"gs"`
-	Track *float64    `json:"track"`
-	Seen  *float64    `json:"seen_pos"`
-	stamp time.Time
+	example         bool
+	Rate            *float64 `json:"baro_rate"`
+	Geom            *float64 `json:"geom_rate"`
+	Distance        *float64 `json:"dst"`
+	Bearing         *float64 `json:"dir"`
+	Route, Observed string
+	Call            string      `json:"flight"`
+	Type            string      `json:"t"`
+	Alt             interface{} `json:"alt_baro"`
+	Speed           *float64    `json:"gs"`
+	Track           *float64    `json:"track"`
+	Seen            *float64    `json:"seen_pos"`
+	stamp           time.Time
 }
 
 type feed struct {
@@ -134,30 +140,24 @@ func readReports(r io.Reader, now time.Time) feed {
 		if !typePattern.MatchString(p.Type) {
 			p.Type = "----"
 		}
+		if p.airline().name == "" {
+			continue
+		}
+		if !routePattern.MatchString(p.Route) {
+			p.Route = ""
+		}
+		// Callsigns can be reused. Suppress conflicting route matches near FRA.
+		if p.Observed == "" && p.Distance != nil && *p.Distance < 20 {
+			if (strings.HasPrefix(p.Route, "FRA>") && p.vertical() < -700) || (strings.HasSuffix(p.Route, ">FRA") && p.vertical() > 700) {
+				p.Route = ""
+			}
+		}
+		if (p.Observed == "START" && !strings.HasPrefix(p.Route, "FRA>")) || (p.Observed == "LANDUNG" && !strings.HasSuffix(p.Route, ">FRA")) {
+			p.Route = ""
+		}
 		out.list = append(out.list, p)
 	}
 	return out
-}
-
-func (a airport) current(now time.Time) (report, string) {
-	if len(a.data.list) == 0 {
-		return report{}, a.data.status
-	}
-	start := now.Add(-time.Duration(a.elapsed * float64(time.Second)))
-	for _, age := range []time.Duration{2 * time.Minute, 30 * time.Minute} {
-		for _, lh := range []bool{true, false} {
-			var pool []report
-			for _, p := range a.data.list {
-				if start.Sub(p.stamp) <= age && (strings.HasPrefix(p.Call, "DLH") || strings.HasPrefix(p.Call, "GEC")) == lh {
-					pool = append(pool, p)
-				}
-			}
-			if len(pool) > 0 {
-				return pool[a.index%len(pool)], ""
-			}
-		}
-	}
-	return report{}, "Daten zu alt"
 }
 
 func (p report) silhouette() aircraft {
@@ -317,7 +317,19 @@ func (s screen) aircraftAt(p aircraft, x, y int, left, gear bool, t float64) {
 			at(j, r, color, string(c))
 		}
 	}
-	at(strings.Index(p.rows[1], "LH"), 1, gold, tailCode(p.title))
+	tail := strings.Index(p.rows[1], "LH")
+	code, accent := tailCode(p.title), gold
+	for _, paint := range group {
+		if paint.name == p.title {
+			code, accent = paint.code, paint.accent
+			if code != "LH" {
+				at(1, 0, paint.tail, "___")
+				at(1, p.labelY, accent, "===")
+			}
+			break
+		}
+	}
+	at(tail, 1, accent, code)
 	at(p.labelX, p.labelY, white, p.title)
 	if int(t*4)%6 == 0 {
 		at(p.width/2, p.labelY-2, red, "*")
@@ -387,16 +399,16 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 		if s.h == 45 {
 			p = wideAircraft(p)
 		}
-		if !strings.HasPrefix(live.Call, "DLH") && !strings.HasPrefix(live.Call, "GEC") {
-			p.title = live.Call[:3]
+		if paint := live.airline(); paint.name != p.title {
 			p.rows = append([]string(nil), p.rows...)
-			p.rows[p.labelY] = strings.ReplaceAll(p.rows[p.labelY], "Lufthansa", "         ")
+			p.rows[p.labelY] = strings.ReplaceAll(p.rows[p.labelY], p.title, strings.Repeat(" ", len(p.title)))
+			p.title = paint.name
 		}
-		arrival = live.Track != nil && *live.Track > 180
+		movement, _ := live.movement()
+		inbound := strings.HasPrefix(movement, "AN FRA") || movement == "LANDUNG"
+		outbound := strings.HasPrefix(movement, "AB FRA") || movement == "START"
+		arrival = inbound || (!outbound && live.Track != nil && *live.Track > 180)
 		progress = a.elapsed / duration
-		if live.Alt == "ground" {
-			progress = progress * progress * (3 - 2*progress)
-		}
 		if arrival {
 			progress = 1 - progress
 		}
@@ -404,39 +416,34 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 		ground = s.h - 5 - len(p.rows)
 		gear = live.Alt == "ground"
 		y = ground
-		if !gear {
-			fraction := 0.55
-			if alt, ok := live.Alt.(float64); ok {
-				fraction = math.Max(0.25, math.Min(1, alt/12000))
-				gear = alt < 1800
+		rate := live.vertical()
+		if movement == "LANDUNG" || movement == "START" {
+			lift := math.Max(0, (progress-.35)/.65)
+			if rate != 0 {
+				lift *= math.Min(1, math.Max(.35, math.Abs(rate)/2000))
 			}
-			y -= int(math.Round(fraction * float64(ground-ceiling)))
-		}
-	} else if arrival && progress < 0.42 && progress > 0.37 {
-		s.put(x+p.width-15, s.h-5, dim, " .oO~")
-	}
-	if live.Call != "" && live.Alt != "ground" && live.Alt != nil {
-		if alt, ok := live.Alt.(float64); ok && alt < 4000 {
-			phase := u
-			if arrival != (a.index%2 == 1) {
-				phase = 1 - phase
-			}
-			lift := math.Max(0, (phase-.40)/.60)
-			y = ground - int(math.Round(lift*float64(ground-ceiling)))
+			y -= int(math.Round(lift * float64(ground-ceiling)))
 			gear = lift < .35
-			if arrival && phase > .36 && phase < .41 {
-				s.put(x+p.width-12, s.h-5, dim, ".oO~")
+		} else if !gear {
+			alt, ok := live.Alt.(float64)
+			if !ok {
+				alt = 6500
 			}
+			// Center the simulated pass on the measured height and vertical rate.
+			alt += (a.elapsed - duration/2) * rate / 60
+			fraction := math.Min(1, math.Max(.08, (alt-364)/12000))
+			y -= int(math.Round(fraction * float64(ground-ceiling)))
+			gear = alt < 1800 && (inbound || outbound)
 		}
 	}
-	if arrival && a.index%17 == 3 && live.Alt != "ground" {
+	if live.Call == "" && arrival && a.index%17 == 3 {
 		phase := a.elapsed / duration
 		y = ground - 2 - int(float64(ground-ceiling-2)*math.Pow(math.Abs(phase-.58)/.58, 1.3))
 		gear = phase > .38 && phase < .74
 		s.put(x+3, y-1, gold, "GO AROUND")
 	}
 	s.aircraftAt(p, x, y, arrival, gear, a.time)
-	if a.index%13 == 4 {
+	if live.Call == "" && a.index%13 == 4 {
 		for j := 1; j < p.width-2; j++ {
 			s.put(x+j, y+p.labelY+1, lights[(j/4+a.index/13)%5], "=")
 		}
@@ -474,44 +481,13 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	if p.title == "Lufthansa Cargo" {
 		number = "LH 8402"
 	}
-	panel, _ := gridForScreen(s)
-	shift := panel - 120 + int(a.time/90)%3 - 2
-	for row := 0; row < 4; row++ {
-		s.put(panel-45, row, white, strings.Repeat(" ", 45))
-	}
-	s.put(78+shift, 0, gold, p.title+"  /  FRANKFURT")
 	if live.Call != "" {
-		alt, speed := "-- ft", "-- kt"
-		if live.Alt == "ground" {
-			alt = "BODEN"
-		} else if v, ok := live.Alt.(float64); ok {
-			alt = fmt.Sprintf("%.0f ft", v)
-		}
-		if live.Speed != nil {
-			speed = fmt.Sprintf("%.0f kt", *live.Speed)
-		}
-		label := "ADS-B " + live.stamp.In(berlin).Format("15:04:05")
-		if age := now.Sub(live.stamp); age > 2*time.Minute {
-			label = fmt.Sprintf("Archiv %d min", int(age.Minutes()))
-		}
-		s.put(78+shift, 1, green, label+"  adsb.lol / ODbL")
-		s.put(78+shift, 2, cyan, live.Call+"   "+live.Type)
-		s.put(78+shift, 3, white, alt+"   "+speed)
-
+		s.flightPanels(live.flightLines(now), true, a.time)
 	} else {
-		s.put(78+shift, 1, gold, "DEMO  /  "+reason)
-		s.put(78+shift, 2, cyan, number)
-		s.put(89+shift, 2, white, route)
-		s.put(78+shift, 3, white, p.model)
-		s.put(97+shift, 3, gold, phase)
+		s.flightPanels([4]string{p.title + " / FRANKFURT", "DEMO / " + reason, number + "   " + route, p.model + "  " + phase}, false, a.time)
 	}
-
 	s.put(0, 4, 32, strings.Repeat("-", s.w))
 	for i := 1; s.winter && i < s.w; i += 4 {
 		s.put(i, 4, []int{red, gold, green, white}[(i/4+int(a.time*2))%4], "o")
-	}
-	if s.winter {
-		s.put(panel/2-12, 1, red, "  Frohe Weihnachten! ")
-		s.put(panel/2-10, 2, green, "*   *   *   *   *")
 	}
 }

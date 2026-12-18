@@ -55,7 +55,7 @@ func TestPanels(t *testing.T) {
 func TestSelection(t *testing.T) {
 	now := time.Now()
 	a := airport{data: feed{list: []report{{Call: "UAL100", stamp: now}, {Call: "DLH123", stamp: now.Add(-time.Minute)}}}}
-	for i, want := range []string{"DLH123", "UAL100", "DLH123", ""} {
+	for i, want := range []string{"DLH123", "DLH123", "DLH123", ""} {
 		r, _ := a.current(now.Add([]time.Duration{0, 90 * time.Second, 5 * time.Minute, 31 * time.Minute}[i]))
 		if r.Call != want {
 			t.Fatal(i, r.Call)

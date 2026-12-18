@@ -316,7 +316,6 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 		s.decor(now, t, w, false)
 		if winter {
 			s.tree(s.w*3/4, int(t*2))
-			s.put(width/2-11+int(t/90)%3, 1, gold, " Frohe Weihnachten! ")
 		}
 		if a.wasAirport {
 			a.tank.last = speed
@@ -362,6 +361,13 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 			x = 1
 		} else if i == n-1 {
 			x = i*width + width - 39
+		}
+		if winter && (i == 0 || i == n-1) {
+			center := i*width + width/2
+			s.center(center, 1, gold, " Frohe Weihnachten! ")
+			if air {
+				s.center(center, 2, green, " *   *   *   *   * ")
+			}
 		}
 		s.info(now, w, t, x+int(t/90)%3-1)
 		s.warning(i*width, width, a.options.Warning)

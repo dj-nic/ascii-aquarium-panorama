@@ -24,6 +24,11 @@ func tailCode(title string) string {
 	return title[:2]
 }
 func tailColor(title string) int {
+	for _, paint := range group {
+		if paint.name == title {
+			return paint.tail
+		}
+	}
 	switch tailCode(title) {
 	case "LH", "BA", "UA":
 		return blue

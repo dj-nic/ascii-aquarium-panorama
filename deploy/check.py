@@ -9,7 +9,7 @@ import base64
 from pathlib import Path
 
 out = Path(__file__).resolve().parents[1]/"outputs"
-with zipfile.ZipFile(out/"Master-4.2.1-Text.zip") as z:
+with zipfile.ZipFile(out/"Master-4.3.0-Text.zip") as z:
     reconstructed = b"".join(base64.b64decode(b"".join(z.read(n).splitlines()[1:-1])) for n in sorted(z.namelist())[1:-1])
     assert reconstructed == (out/"master.tar.xz").read_bytes()
 for role,failure in [("master",False),("master",True),("slave",False)]:
