@@ -1,6 +1,6 @@
-# Panorama 4.3.2
+# Panorama 4.3.3
 
-Am Windows-PC mit angemeldeter GitHub CLI `Pi-Connect-4.3.2.cmd` starten und den kopierten Befehl gleich im Master-Terminal ausführen. Die gesamte Darstellung kommt vom Master. Für gleiche Programmstände danach bei Slaves ab 4.1 `aqua update-all` und nach Abschluss `aqua versions` verwenden. Für ältere Slaves gibt es `Slave-4.3.2-SD.zip` mit dem Verzeichnis `aqua-v432`. Siehe [Installationsablauf](Panorama42.md).
+Am Windows-PC mit angemeldeter GitHub CLI `Pi-Connect-4.3.3.cmd` starten und den kopierten Befehl gleich im Master-Terminal ausführen. Die gesamte Darstellung kommt vom Master. Für gleiche Programmstände danach bei Slaves ab 4.1 `aqua update-all` und nach Abschluss `aqua versions` verwenden. Für ältere Slaves gibt es `Slave-4.3.3-SD.zip` mit dem Verzeichnis `aqua-v433`. Siehe [Installationsablauf](Panorama42.md).
 
 ## Bildschirme
 
@@ -21,7 +21,7 @@ Der Master fragt bei [adsbdb](https://www.adsbdb.com/) pro Aktualisierung bis zu
 | REGION | Übrige Gruppenflüge einschließlich möglicher Überflüge, wenn keine gleich frischen lokalen Treffer vorliegen. |
 | Archiv oder DEMO | Ältere Meldung bis 30 Minuten beziehungsweise simulierte Daten. |
 
-Die Animation verwendet Höhe und Steig- oder Sinkrate. Die 21 Sekunden pro Durchlauf sind eine Zeitrafferdarstellung. Flugbewegungen werden nicht mit einer offiziellen Ankunfts- oder Abflugliste abgeglichen. Der große Panorama-Jumbo bleibt ein eigenständiges Ereignis.
+Seit 4.3.3 verwenden Starts und Landungen dieselbe feste Flugkurve wie im Demo-Modus. Messwerte helfen bei der Zuordnung und stehen auf der Flugtafel. Regionale Überflüge bleiben auf einer festen Höhe, reine Bodenmeldungen auf der Rollbahn. Die 21 Sekunden pro Durchlauf sind eine Zeitrafferdarstellung. Flugbewegungen werden nicht mit einer offiziellen Ankunfts- oder Abflugliste abgeglichen. Der große Panorama-Jumbo bleibt ein eigenständiges Ereignis.
 
 ## Flugwiederholungen ab 4.3.1
 

@@ -269,15 +269,15 @@ func (s screen) landscape(t float64, light int, sky Weather) {
 	if int(t*2)%2 == 0 {
 		beacon = dim
 	}
-	s.put(tx+5, runway-9, beacon, "*")
-	s.put(tx+5, runway-8, dim, "|")
-	s.put(tx, runway-7, dim, " .-------. ")
-	s.put(tx, runway-6, cyan, " \\[=|=|=]/ ")
-	s.put(tx, runway-5, dim, "  '-----'  ")
-	for j := 1; j <= 4; j++ {
+	s.put(tx+5, runway-10, beacon, "*")
+	s.put(tx+5, runway-9, dim, "|")
+	s.put(tx, runway-8, dim, " .-------. ")
+	s.put(tx, runway-7, cyan, " \\[=|=|=]/ ")
+	s.put(tx, runway-6, dim, "  '-----'  ")
+	for j := 1; j <= 5; j++ {
 		s.put(tx+3, runway-j, dim, "|   |")
 	}
-	s.put(tx+3, runway-3, gold, "|FRA|")
+	s.put(tx+3, runway-4, gold, "|FRA|")
 	s.put(0, runway, dim, strings.Repeat("=", s.w))
 	for x := 0; x < s.w; x += 10 {
 		s.put(x, runway+1, white, " ---- ")
@@ -385,10 +385,23 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	}
 	live, reason := a.current(now)
 	p := fleet[a.index%len(fleet)]
+	arrival := a.index%2 == 1
+	movement := ""
+	if live.Call != "" {
+		p = live.silhouette()
+		if paint := live.airline(); paint.name != p.title {
+			p.rows = append([]string(nil), p.rows...)
+			p.rows[p.labelY] = strings.ReplaceAll(p.rows[p.labelY], p.title, strings.Repeat(" ", len(p.title)))
+			p.title = paint.name
+		}
+		movement, _ = live.movement()
+		inbound := strings.HasPrefix(movement, "AN FRA") || movement == "LANDUNG"
+		outbound := strings.HasPrefix(movement, "AB FRA") || movement == "START"
+		arrival = inbound || (!outbound && live.Track != nil && *live.Track > 180)
+	}
 	if s.h == 45 {
 		p = wideAircraft(p)
 	}
-	arrival := a.index%2 == 1
 	// Die Landung ist das zeitliche Gegenstück zum beschleunigten Start.
 	u := a.elapsed / duration
 	if arrival {
@@ -404,46 +417,17 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	}
 	y := ground - int(math.Round(float64(ground-ceiling)*math.Pow(climb, 1.18)))
 	gear := climb < 0.32
-	if live.Call != "" {
-		p = live.silhouette()
-		if s.h == 45 {
-			p = wideAircraft(p)
-		}
-		if paint := live.airline(); paint.name != p.title {
-			p.rows = append([]string(nil), p.rows...)
-			p.rows[p.labelY] = strings.ReplaceAll(p.rows[p.labelY], p.title, strings.Repeat(" ", len(p.title)))
-			p.title = paint.name
-		}
-		movement, _ := live.movement()
-		inbound := strings.HasPrefix(movement, "AN FRA") || movement == "LANDUNG"
-		outbound := strings.HasPrefix(movement, "AB FRA") || movement == "START"
-		arrival = inbound || (!outbound && live.Track != nil && *live.Track > 180)
-		progress = a.elapsed / duration
-		if arrival {
-			progress = 1 - progress
-		}
-		x = int(math.Round(progress*float64(s.w+p.width))) - p.width
-		ground = s.h - 5 - len(p.rows)
-		gear = live.Alt == "ground"
+	// Only the kind of movement selects a path. Telemetry stays on the board.
+	switch movement {
+	case "REGION":
+		y = ceiling + 2
+		gear = false
+	case "FRA BODEN":
 		y = ground
-		rate := live.vertical()
-		if movement == "LANDUNG" || movement == "START" {
-			lift := math.Max(0, (progress-.35)/.65)
-			if rate != 0 {
-				lift *= math.Min(1, math.Max(.35, math.Abs(rate)/2000))
-			}
-			y -= int(math.Round(lift * float64(ground-ceiling)))
-			gear = lift < .35
-		} else if !gear {
-			alt, ok := live.Alt.(float64)
-			if !ok {
-				alt = 6500
-			}
-			// Center the simulated pass on the measured height and vertical rate.
-			alt += (a.elapsed - duration/2) * rate / 60
-			fraction := math.Min(1, math.Max(.08, (alt-364)/12000))
-			y -= int(math.Round(fraction * float64(ground-ceiling)))
-			gear = alt < 1800 && (inbound || outbound)
+		gear = true
+	default:
+		if arrival && progress < .42 && progress > .37 {
+			s.put(x+p.width-15, s.h-5, dim, " .oO~")
 		}
 	}
 	if live.Call == "" && arrival && a.index%17 == 3 {

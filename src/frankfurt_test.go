@@ -143,3 +143,67 @@ func TestBackgroundFlight(t *testing.T) {
 		}
 	}
 }
+
+// Measure the rendered cabin, excluding the live telemetry in the header.
+func TestRunwayCurve(t *testing.T) {
+	now := time.Date(2026, 12, 17, 13, 0, 0, 0, berlin)
+	for _, scale := range []int{150, 200} {
+		w, h := grid(scale)
+		for _, count := range []int{1, 2, 8} {
+			pos := func(p report, phase float64) (int, int) {
+				s := screen{count * w, h, make([]cell, count*w*h), false}
+				s.runway(airport{time: 10, elapsed: phase * duration, data: feed{list: []report{p}}}, now, Weather{})
+				at := strings.Index(text(s)[5*s.w:], "Lufthansa")
+				if at < 0 {
+					t.Fatal("missing cabin", scale, count, p.Route, phase)
+				}
+				return at % s.w, 5 + at/s.w
+			}
+			rate := 32.
+			p := report{Call: "DLH123", Type: "A320", Route: "FRA>HAM", Alt: 450., Rate: &rate, stamp: now}
+			x0, y0 := pos(p, .4)
+			x1, y1 := pos(p, .85)
+			if x1 <= x0 || y0-y1 < 7 || y0 != h-5-len(p.silhouette().rows)+p.silhouette().labelY {
+				t.Fatal("takeoff", scale, count, x0, y0, x1, y1)
+			}
+			for _, alt := range []any{"ground", nil, 850., 11000.} {
+				p.Alt = alt
+				rate = 3000
+				if x, y := pos(p, .85); x != x1 || y != y1 {
+					t.Fatal("telemetry changed takeoff")
+				}
+				p.Route = "HAM>FRA"
+				rate = -2300
+				xa, ya := pos(p, .15)
+				xb, yb := pos(p, .6)
+				if xa <= xb || ya != y1 || yb != y0 {
+					t.Fatal("landing", scale, count, xa, ya, xb, yb)
+				}
+				p.Route = "FRA>HAM"
+			}
+		}
+	}
+}
+
+func TestTowerAndRadar(t *testing.T) {
+	for _, scale := range []int{150, 200} {
+		w, h := grid(scale)
+		for _, count := range []int{1, 2, 8} {
+			s := screen{count * w, h, make([]cell, count*w*h), false}
+			s.landscape(0, 1, Weather{})
+			frame := text(s)
+			for _, check := range []struct {
+				x, above int
+				label    string
+			}{
+				{5, 10, "*"}, {0, 8, " .-------. "}, {3, 5, "|   |"}, {3, 4, "|FRA|"}, {3, 1, "|   |"},
+				{14, 9, "( ))"}, {15, 8, "||"}, {15, 4, "||"},
+			} {
+				at := (h-4-check.above)*s.w + s.w/7 + check.x
+				if !strings.HasPrefix(frame[at:], check.label) {
+					t.Fatal(scale, count, check)
+				}
+			}
+		}
+	}
+}

@@ -71,8 +71,8 @@ func (s screen) backdrop(t float64, y int) {
 		}
 	}
 	x := s.w/7 + 14
-	s.put(x, y-8, green, []string{"( ))", " |) ", " || ", " (| ", "(( )", " (| ", " || ", " |) "}[int(t*4)%8])
-	for i := 4; i < 8; i++ {
+	s.put(x, y-9, green, []string{"( ))", " |) ", " || ", " (| ", "(( )", " (| ", " || ", " |) "}[int(t*4)%8])
+	for i := 4; i < 9; i++ {
 		s.put(x+1, y-i, dim, "||")
 	}
 }
