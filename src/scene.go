@@ -189,6 +189,7 @@ func (s screen) decor(now time.Time, t float64, w Weather, air bool) {
 }
 
 type Scene struct {
+	closingAt  time.Time
 	options    Request
 	extras     extras
 	tank       aquarium
@@ -207,6 +208,18 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 	winter := !now.IsZero() && (now.Month() == 12 || now.Month() <= 2)
 	width, height := grid(a.options.Scale)
 	s := screen{width * n, height, make([]cell, width*n*height), winter}
+	if !now.IsZero() && a.options.ClosingSeconds > 0 && a.options.ClosingSeconds <= 15 {
+		a.closingAt = now.Add(time.Duration(a.options.ClosingSeconds) * time.Second)
+		for i := 0; i < n; i++ {
+			s.closing(now, i*width, width, a.options.ClosingSeconds)
+		}
+		return s
+	}
+	// Allow the TV to enter standby without flashing the aquarium first.
+	if !a.closingAt.IsZero() && !now.Before(a.closingAt) && now.Sub(a.closingAt) < 10*time.Second {
+		return s
+	}
+	a.closingAt = time.Time{}
 	start, end := a.options.AirportStart, a.options.Close
 	if end == 0 {
 		start, end = 720, 960

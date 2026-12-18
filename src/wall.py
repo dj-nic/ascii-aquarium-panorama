@@ -336,6 +336,7 @@ def animate(master, row, incoming, frames, commands):
             if master and MONO() >= next_check:
                 config, action = schedule.get()
                 remaining = schedule.until_close(config,action)
+                config["ClosingSeconds"] = remaining
                 latest(commands, action)
                 next_check = MONO()+0.5
             if master:

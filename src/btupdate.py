@@ -13,7 +13,7 @@ import tarfile
 import tempfile
 import time
 
-VERSION = "4.1.0"
+VERSION = "4.1.1"
 ROOT = Path("/opt/aquawall")
 STATE = Path("/var/lib/aquawall")
 CACHE = STATE/"release"

@@ -40,7 +40,7 @@ func TestPanels(t *testing.T) {
 				key := "OLDENBURG"
 				if sec < 45 {
 					key = "17.12.2026"
-					start += 3 * s.w
+					start += 5 * s.w
 				}
 				if !strings.Contains(text(s)[start:start+38], key) {
 					t.Fatal(n, i, sec)

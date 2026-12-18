@@ -4,7 +4,7 @@ Bestehende Slaves können weiterlaufen. Für die kleinere Schrift und lokale Tem
 
 ## Pi Connect
 
-Auf einem Windows-PC mit angemeldeter GitHub CLI das lokal erzeugte Skript `outputs/Pi-Connect-4.1.cmd` ausführen. Es fordert einen temporären Downloadlink für das private Release v4.1.0 an und kopiert den Installationsbefehl in die Zwischenablage. Den Befehl gleich im Master-Terminal einfügen. Den temporären Link privat halten. Bei Ablauf das Skript erneut starten. Der GitHub-Zugang bleibt auf dem PC.
+Auf einem Windows-PC mit angemeldeter GitHub CLI das lokal erzeugte Skript `outputs/Pi-Connect-4.1.1.cmd` ausführen. Es fordert einen temporären Downloadlink für das private Release v4.1.1 an und kopiert den Installationsbefehl in die Zwischenablage. Den Befehl gleich im Master-Terminal einfügen. Den temporären Link privat halten. Bei Ablauf das Skript erneut starten. Der GitHub-Zugang bleibt auf dem PC.
 
 Der Download läuft über HTTPS und berücksichtigt die Proxyvariablen der Shell. Erst nach erfolgreichem Download und SHA-256-Prüfung benötigt die Installation sudo. Der Dienst läuft unabhängig von der Sitzung. Nach etwa 22 Sekunden prüft er die Dienste und den Renderer. Bei einem Fehler während der Aktivierung werden die gesicherten Dateien aus dem ausgegebenen Verzeichnis unter /var/backups zurückkopiert. Das Backup bei Bedarf aufbewahren. Bei Verbindungsabbruch mit `journalctl -u aqua-v4-install -b` nachsehen.
 

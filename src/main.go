@@ -14,6 +14,7 @@ type Request struct {
 	Speed, Events       float64
 	Fish                int
 	AirportStart, Close int
+	ClosingSeconds      int
 	Now                 int64
 	Weather             Weather
 }

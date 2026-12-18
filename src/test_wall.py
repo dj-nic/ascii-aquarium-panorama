@@ -106,6 +106,9 @@ class PanoramaTest(unittest.TestCase):
             self.assertEqual(plan.action(now),action,when)
         with patch.object(schedule,"SYNC",self.directory/"missing"), patch.object(schedule,"ready",return_value=False):
             self.assertEqual(plan.get(),({},0))
+        for day,expected in [(15,15),(17,0),(19,0),(25,0)]:
+            now=datetime(2026,12,day,15,59,45,tzinfo=schedule.ZONE)
+            self.assertEqual(plan.until_close({"Now":int(now.timestamp())},plan.action(now)),expected)
         slots=[online.due(datetime(2026,12,15,h,m),True) for h in range(24) for m in range(60)]
         self.assertEqual(sum(a for a,b in slots),9)
         self.assertEqual(sum(b for a,b in slots),8)

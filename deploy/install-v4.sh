@@ -83,4 +83,4 @@ done
 pgrep -P "$pid" -f "^/opt/aquawall/renderer render" >/dev/null
 ln -sfn "$backup" /var/backups/aquawall-last
 trap - EXIT
-echo "Panorama 4.1 aktiv"
+echo "Panorama 4.1.1 aktiv"

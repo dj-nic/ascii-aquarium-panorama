@@ -13,7 +13,6 @@ import (
 	"math"
 	"math/rand"
 	"strings"
-	"time"
 )
 
 const dim = 90
@@ -533,42 +532,3 @@ func (s screen) fly(f flight, t float64) {
 		s.put(px, py, gold, "|")
 	}
 }
-
-var digits = [...]string{
-	" _ | ||_|", "     |  |", " _  _||_ ", " _  _| _|", "   |_|  |",
-	" _ |_  _|", " _ |_ |_|", " _   |  |", " _ |_||_|", " _ |_| _|",
-}
-
-func (s screen) clock(now time.Time, x int) {
-	clock := now.Format("15:04:05")
-	date := now.Format("02.01.2006")
-	width := 27
-	if s.w < 72 {
-		width = 12
-	}
-	x += 5
-	for row := 0; row < 4; row++ {
-		s.put(x-1, row, white, strings.Repeat(" ", width+1))
-	}
-	if width == 12 {
-		s.put(x+2, 1, white, clock)
-		s.put(x+1, 2, cyan, date)
-	} else {
-		s.put(x+(width-len(date))/2, 3, cyan, date)
-		for _, c := range clock {
-			if c == ':' {
-				s.put(x, 1, gold, ".")
-				s.put(x, 2, gold, ".")
-				x += 2
-				continue
-			}
-			d := digits[c-'0']
-			for r := 0; r < 3; r++ {
-				s.put(x, r, white, d[3*r:3*r+3])
-			}
-			x += 4
-		}
-	}
-}
-
-// Jede Silhouette ist von links nach rechts gezeichnet. Schrift bleibt beim Wenden lesbar.
