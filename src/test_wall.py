@@ -82,12 +82,32 @@ class PanoramaTest(unittest.TestCase):
             ("06-04 10:00",2)]:
             now=datetime.fromisoformat("2026-"+when)
             self.assertEqual(plan.action(now),action,when)
-        with patch.object(schedule,"SYNC",self.directory/"missing"):
+        with patch.object(schedule,"SYNC",self.directory/"missing"), patch.object(schedule,"ready",return_value=False):
             self.assertEqual(plan.get(),({},0))
         slots=[online.due(datetime(2026,12,15,h,m),True) for h in range(24) for m in range(60)]
         self.assertEqual(sum(a for a,b in slots),9)
         self.assertEqual(sum(b for a,b in slots),8)
         self.assertEqual(sum(a or b for a,b in slots),13)
+
+    def test_backoff(self):
+        with patch.object(online,"flight_retry",0), patch.object(online,"failures",0), patch.object(online,"fetch",side_effect=OSError("proxy blocked")) as fetch:
+            online.refresh_flights()
+            online.refresh_flights()
+            self.assertEqual(fetch.call_count,1)
+            self.assertGreater(online.flight_retry,wall.MONO()+110)
+
+    def test_redraw(self):
+        from unittest.mock import Mock
+        screen=Mock()
+        screen.getmaxyx.return_value=(33,120)
+        q=Mock()
+        frame=bytes(wall.SIZE)
+        q.get.side_effect=[(0,frame),(0,frame),(0,frame),StopIteration()]
+        with patch.object(wall,"MONO",side_effect=[1,1,2,2,7,7]), patch.object(wall.curses,"curs_set"), patch.object(wall.curses,"init_pair"):
+            with self.assertRaises(StopIteration):
+                wall.display(screen,q)
+        self.assertEqual(screen.clearok.call_count,2)
+        self.assertEqual(screen.insch.call_count,2)
 
     def test_seams(self):
         whole = bytes(i%251 for i in range(3*wall.SIZE))

@@ -77,11 +77,17 @@ var fleet = []aircraft{
 	}},
 }
 
+func init() {
+	fleet = append(fleet,
+		aircraft{"Embraer 190", "Lufthansa", 26, 6, 2, 12, []string{" __", "|LH\\__________________", "|___\\ Lufthansa o o [=]\\", "  '--._______\\    \\_____)>", "             \\_____\\"}},
+		aircraft{"Boeing 737", "Lufthansa", 32, 7, 2, 16, []string{"  _", " /LH\\______________________", "|____\\ Lufthansa [] [] [] [=]\\", "  '---.__________\\    \\_______)>", "          (o)     \\____\\"}})
+}
+
 const duration = 21.0
 
 // Quelle: https://www.adsb.lol/docs/open-data/api (ODbL 1.0)
 // https://opendatacommons.org/licenses/odbl/1-0/
-// Fester Suchkreis um Frankfurt, 25 nautische Meilen. Keine Standortermittlung.
+// Fester Suchkreis um Frankfurt, 40 nautische Meilen. Keine Standortermittlung.
 type report struct {
 	Call  string      `json:"flight"`
 	Type  string      `json:"t"`
@@ -97,7 +103,7 @@ type feed struct {
 	status string
 }
 
-var callPattern = regexp.MustCompile("^(DLH|GEC)[0-9][A-Z0-9]{0,4}$")
+var callPattern = regexp.MustCompile("^[A-Z]{3}[0-9][A-Z0-9]{0,4}$")
 var typePattern = regexp.MustCompile("^[A-Z0-9]{2,4}$")
 
 func readReports(r io.Reader, now time.Time) feed {
@@ -112,17 +118,17 @@ func readReports(r io.Reader, now time.Time) feed {
 		payload.Now /= 1000
 	}
 	stamp := time.Unix(int64(payload.Now), 0)
-	if now.Sub(stamp) > time.Minute || stamp.Sub(now) > time.Minute {
+	if now.Sub(stamp) > 30*time.Minute || stamp.Sub(now) > time.Minute {
 		return feed{status: "Daten zu alt"}
 	}
-	out := feed{status: "kein LH-Signal"}
+	out := feed{status: "kein Signal"}
 	for _, p := range payload.AC {
 		p.Call = strings.TrimSpace(p.Call)
 		if !callPattern.MatchString(p.Call) || p.Seen == nil || *p.Seen < 0 || *p.Seen > 60 {
 			continue
 		}
 		p.stamp = stamp.Add(-time.Duration(*p.Seen * float64(time.Second)))
-		if now.Sub(p.stamp) > time.Minute {
+		if now.Sub(p.stamp) > 30*time.Minute {
 			continue
 		}
 		if !typePattern.MatchString(p.Type) {
@@ -134,17 +140,24 @@ func readReports(r io.Reader, now time.Time) feed {
 }
 
 func (a airport) current(now time.Time) (report, string) {
-	if a.cargoDemo {
-		return report{}, "Cargo-Special"
-	}
 	if len(a.data.list) == 0 {
 		return report{}, a.data.status
 	}
-	p := a.data.list[a.index%len(a.data.list)]
-	if now.Sub(p.stamp) > 4*time.Minute {
-		return report{}, "Daten zu alt"
+	start := now.Add(-time.Duration(a.elapsed * float64(time.Second)))
+	for _, age := range []time.Duration{2 * time.Minute, 30 * time.Minute} {
+		for _, lh := range []bool{true, false} {
+			var pool []report
+			for _, p := range a.data.list {
+				if start.Sub(p.stamp) <= age && (strings.HasPrefix(p.Call, "DLH") || strings.HasPrefix(p.Call, "GEC")) == lh {
+					pool = append(pool, p)
+				}
+			}
+			if len(pool) > 0 {
+				return pool[a.index%len(pool)], ""
+			}
+		}
 	}
-	return p, ""
+	return report{}, "Daten zu alt"
 }
 
 func (p report) silhouette() aircraft {
@@ -152,6 +165,10 @@ func (p report) silhouette() aircraft {
 		return fleet[3]
 	}
 	switch p.Type {
+	case "E190", "E195", "CRJ9", "E170":
+		return fleet[7]
+	case "B738", "B38M", "B739":
+		return fleet[8]
 	case "B748", "B744":
 		return fleet[0]
 	case "A388":
@@ -193,18 +210,10 @@ func (s screen) festive(t float64) {
 	}
 }
 
-func (s screen) parcels(t float64) {
-	// Gepäckwagen auf dem Vorfeld, unabhängig vom gemeldeten Flug.
-	x := int(t*4)%(s.w+30) - 27
-	y := s.h - 3
-	s.put(x, y, gold, "[+][+]-[+][+]-[LH]\\")
-	s.put(x, y+1, white, " o  o   o  o   o  o")
-}
-
 type airport struct {
-	data          feed
-	cargoDemo     bool
-	index, theme  int
+	data feed
+
+	index         int
 	elapsed, time float64
 }
 
@@ -253,6 +262,7 @@ func (s screen) landscape(t float64, light int, sky Weather) {
 			}
 		}
 	}
+	s.backdrop(t, runway)
 	tx := s.w / 7
 	beacon := red
 	if int(t*2)%2 == 0 {
@@ -295,7 +305,7 @@ func (s screen) aircraftAt(p aircraft, x, y int, left, gear bool, t float64) {
 			c := line[j]
 			color := white
 			if j < 6 && r <= p.labelY {
-				color = blue
+				color = tailColor(p.title)
 			} else if c == 'o' || c == 'O' || c == 'W' || c == '[' || c == ']' {
 				color = cyan
 			}
@@ -307,7 +317,7 @@ func (s screen) aircraftAt(p aircraft, x, y int, left, gear bool, t float64) {
 			at(j, r, color, string(c))
 		}
 	}
-	at(strings.Index(p.rows[1], "LH"), 1, gold, "LH")
+	at(strings.Index(p.rows[1], "LH"), 1, gold, tailCode(p.title))
 	at(p.labelX, p.labelY, white, p.title)
 	if int(t*4)%6 == 0 {
 		at(p.width/2, p.labelY-2, red, "*")
@@ -334,7 +344,6 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	s.decor(now, a.time, sky, true)
 	if s.winter {
 		s.festive(a.time)
-		s.parcels(a.time)
 	}
 	live, reason := a.current(now)
 	// Ein entfernter Überflug mit Kondensstreifen für hohe Fenster.
@@ -364,8 +373,16 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	gear := climb < 0.32
 	if live.Call != "" {
 		p = live.silhouette()
+		if !strings.HasPrefix(live.Call, "DLH") && !strings.HasPrefix(live.Call, "GEC") {
+			p.title = live.Call[:3]
+			p.rows = append([]string(nil), p.rows...)
+			p.rows[p.labelY] = strings.ReplaceAll(p.rows[p.labelY], "Lufthansa", "         ")
+		}
 		arrival = live.Track != nil && *live.Track > 180
 		progress = a.elapsed / duration
+		if live.Alt == "ground" {
+			progress = progress * progress * (3 - 2*progress)
+		}
 		if arrival {
 			progress = 1 - progress
 		}
@@ -384,7 +401,29 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	} else if arrival && progress < 0.42 && progress > 0.37 {
 		s.put(x+p.width-15, s.h-5, dim, " .oO~")
 	}
+	if live.Call != "" && live.Alt != "ground" && live.Alt != nil {
+		if alt, ok := live.Alt.(float64); ok && alt < 4000 {
+			phase := u
+			if arrival != (a.index%2 == 1) {
+				phase = 1 - phase
+			}
+			lift := math.Max(0, (phase-.40)/.60)
+			y = ground - int(math.Round(lift*float64(ground-ceiling)))
+			gear = lift < .35
+			if arrival && phase > .36 && phase < .41 {
+				s.put(x+p.width-12, s.h-5, dim, ".oO~")
+			}
+		}
+	}
 	s.aircraftAt(p, x, y, arrival, gear, a.time)
+	if gear {
+		if arrival {
+			s.put(x-2, y+p.labelY+1, gold, "<*")
+		} else {
+			s.put(x+p.width, y+p.labelY+1, gold, "*>")
+		}
+	}
+	s.traffic(a.time)
 
 	routes := [...]string{"JFK", "MUC", "LAX", "ORD", "HND", "YVR", "BOS"}
 	city := routes[a.index%len(routes)]
@@ -402,7 +441,10 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	if p.title == "Lufthansa Cargo" {
 		number = "LH 8402"
 	}
-	s.put(1, 0, gold, "LH  LUFTHANSA  /  FRANKFURT")
+	for row := 0; row < 4; row++ {
+		s.put(77, row, white, strings.Repeat(" ", 43))
+	}
+	s.put(78, 0, gold, p.title+"  /  FRANKFURT")
 	if live.Call != "" {
 		alt, speed := "-- ft", "-- kt"
 		if live.Alt == "ground" {
@@ -413,16 +455,20 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 		if live.Speed != nil {
 			speed = fmt.Sprintf("%.0f kt", *live.Speed)
 		}
-		s.put(1, 1, green, "ADS-B "+live.stamp.Local().Format("15:04:05")+"  adsb.lol / ODbL")
-		s.put(1, 2, cyan, live.Call+"   "+live.Type)
-		s.put(1, 3, white, alt+"   "+speed)
+		label := "ADS-B " + live.stamp.In(berlin).Format("15:04:05")
+		if age := now.Sub(live.stamp); age > 2*time.Minute {
+			label = fmt.Sprintf("Archiv %d min", int(age.Minutes()))
+		}
+		s.put(78, 1, green, label+"  adsb.lol / ODbL")
+		s.put(78, 2, cyan, live.Call+"   "+live.Type)
+		s.put(78, 3, white, alt+"   "+speed)
 
 	} else {
-		s.put(1, 1, gold, "DEMO  /  "+reason)
-		s.put(1, 2, cyan, number)
-		s.put(12, 2, white, route)
-		s.put(1, 3, white, p.model)
-		s.put(20, 3, gold, phase)
+		s.put(78, 1, gold, "DEMO  /  "+reason)
+		s.put(78, 2, cyan, number)
+		s.put(89, 2, white, route)
+		s.put(78, 3, white, p.model)
+		s.put(97, 3, gold, phase)
 	}
 
 	s.put(0, 4, 32, strings.Repeat("-", s.w))
@@ -430,7 +476,7 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 		s.put(i, 4, []int{red, gold, green, white}[(i/4+int(a.time*2))%4], "o")
 	}
 	if s.winter {
-		s.put((s.w-27+34)/2-10, 1, red, "  Frohe Weihnachten! ")
-		s.put((s.w-27+34)/2-8, 2, green, "*   *   *   *   *")
+		s.put(48, 1, red, "  Frohe Weihnachten! ")
+		s.put(50, 2, green, "*   *   *   *   *")
 	}
 }

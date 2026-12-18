@@ -4,6 +4,7 @@ from datetime import datetime, date
 from zoneinfo import ZoneInfo
 from pathlib import Path
 import holidays
+from clockfix import ready
 
 ZONE = ZoneInfo("Europe/Berlin")
 STATE = Path("/var/lib/aquawall")
@@ -54,7 +55,7 @@ class Schedule:
         return int((now.replace(hour=16,minute=0,second=0)-now).total_seconds())
 
     def get(self):
-        if not SYNC.exists():
+        if not (SYNC.exists() or ready()):
             return {},0
         now = datetime.now(ZONE)
         path = STATE/"weather.json"

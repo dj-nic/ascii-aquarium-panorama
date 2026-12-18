@@ -311,12 +311,28 @@ func (a *aquarium) spawn(s screen, slot int) swimmer {
 		}
 		break
 	}
-	f.depth = 3 + r.Intn(17)
+	f.depth = 2
+	if f.art.width >= 14 {
+		f.depth = 0
+		f.velocity *= 1.15
+	} else if f.art.width >= 7 {
+		f.depth = 1
+	} else {
+		f.velocity *= 0.80
+	}
 	palette := [...]int{36, cyan, 31, red, 33, gold, 34, blue, 32, green, 35, pink}
 	for i := range f.colors {
 		f.colors[i] = palette[r.Intn(len(palette))]
 	}
 	f.colors[4] = white
+	for i, c := range f.colors {
+		if f.depth == 2 && c >= 90 {
+			f.colors[i] -= 60
+		}
+		if f.depth == 0 && c < 90 {
+			f.colors[i] += 60
+		}
+	}
 	f.hat = r.Intn(4) == 0 && len(f.art.rows)+2 <= bottom-top
 	if f.hat && s.winter {
 		top += 2
@@ -389,7 +405,14 @@ func (a *aquarium) advance(s screen, t float64) {
 }
 
 func (a *aquarium) paint(s screen, t float64) {
-	for depth := 19; depth >= 3; depth-- {
+	for _, b := range a.bubbles {
+		frame := int((t - b.born) * 10)
+		if frame > 2 {
+			frame = 2
+		}
+		s.put(b.x, int(b.y), cyan, string(".oO"[frame]))
+	}
+	for depth := 2; depth >= 0; depth-- {
 		for _, f := range a.fish {
 			if f.depth != depth {
 				continue
@@ -397,7 +420,13 @@ func (a *aquarium) paint(s screen, t float64) {
 			x := int(math.Round(f.x))
 			for j, row := range f.art.rows {
 				for k := 0; k < len(row.shape); k++ {
-					if row.mask[k] == ' ' || row.shape[k] == '?' {
+					if row.shape[k] == '?' {
+						continue
+					}
+					if row.mask[k] == ' ' {
+						if k >= strings.IndexFunc(row.mask, func(r rune) bool { return r != ' ' }) && k < len(strings.TrimRight(row.mask, " ")) {
+							s.put(x+k, f.y+j, white, " ")
+						}
 						continue
 					}
 					s.put(x+k, f.y+j, f.colors[row.mask[k]-'0'], row.shape[k:k+1])
@@ -411,13 +440,7 @@ func (a *aquarium) paint(s screen, t float64) {
 			}
 		}
 	}
-	for _, b := range a.bubbles {
-		frame := int((t - b.born) * 10)
-		if frame > 2 {
-			frame = 2
-		}
-		s.put(b.x, int(b.y), cyan, string(".oO"[frame]))
-	}
+
 }
 
 // Die Flüge laufen auf der Animationszeit. Eine Pause hält auch die Pakete an.
@@ -507,14 +530,14 @@ var digits = [...]string{
 	" _ |_  _|", " _ |_ |_|", " _   |  |", " _ |_||_|", " _ |_| _|",
 }
 
-func (s screen) clock(now time.Time) {
+func (s screen) clock(now time.Time, x int) {
 	clock := now.Format("15:04:05")
 	date := now.Format("02.01.2006")
 	width := 27
 	if s.w < 72 {
 		width = 12
 	}
-	x := s.w - width
+	x += 5
 	for row := 0; row < 4; row++ {
 		s.put(x-1, row, white, strings.Repeat(" ", width+1))
 	}

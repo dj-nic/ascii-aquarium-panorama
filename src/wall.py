@@ -12,6 +12,7 @@ import secrets
 import socket
 import struct
 import subprocess
+import sys
 import threading
 import time
 import zlib
@@ -275,9 +276,9 @@ def controller(commands):
         command = "off" if action == 1 else "on" if previous in (0, 1) else None
         try:
             if command:
-                subprocess.run(["ascii-aquarium-tv", command], check=True, timeout=90)
+                subprocess.run(["ascii-aquarium-tv", command], stdout=sys.stderr, check=True, timeout=90)
             if action == 3:
-                subprocess.run(["ascii-aquarium-tv", "guard"], check=True, timeout=25)
+                subprocess.run(["ascii-aquarium-tv", "guard"], stdout=sys.stderr, check=True, timeout=25)
             previous = action
         except (OSError, subprocess.SubprocessError) as error:
             logging.warning("CEC: %s", error)
@@ -324,7 +325,15 @@ def animate(master, row, incoming, frames, commands):
             count = 1+len(outputs)
             data = render(engine, count, config)
             stamp = MONO()
-            latest(frames, (stamp, tile(data, count, 0)))
+            local = tile(data, count, 0)
+            if master and not config.get("Now"):
+                try:
+                    msg = (RUN/"status").read_text()
+                except OSError:
+                    msg = "Netzwerk startet"
+                line = ("  Uhrzeit fehlt | " + msg)[:120].ljust(120)
+                local = b"".join(bytes((ch,93)) for ch in line.encode("ascii","replace")) + local[240:]
+            latest(frames, (stamp, local))
             for index, output in enumerate(outputs, 1):
                 if output is not None:
                     latest(output, (stamp, action, remaining, tile(data, count, index)))
@@ -338,8 +347,26 @@ def display(screen, frames):
     for i in range(1,8):
         curses.init_pair(i,i,0)
     previous = b""
+    redraw = 0
+    was_active = False
+    check = 0
     while True:
         stamp, frame = frames.get(timeout=15)
+        now = MONO()
+        if now >= check:
+            check = now + .25
+            try:
+                active = Path("/sys/class/tty/tty0/active").read_text().strip()=="tty8"
+            except OSError:
+                active = True
+            if active and not was_active:
+                redraw = 0
+            was_active = active
+        if now >= redraw:
+            screen.clearok(True)
+            screen.touchwin()
+            previous = b""
+            redraw = now + 5
         if screen.getmaxyx() != (33,120):
             raise RuntimeError("120x33 Zeichen erforderlich")
         for pos in range(0,SIZE,2):

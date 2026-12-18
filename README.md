@@ -1,4 +1,6 @@
-# ASCII Aquarium Panorama
+# ASCII Aquarium Panorama 3
+
+[Master über Pi Connect oder SD-Karte aktualisieren](docs/Update.md)
 
 Eine durchgehende ASCII-Szene für einen oder mehrere Fernseher. Ein Raspberry Pi links berechnet das ganze Bild. Weitere Pis zeigen über Bluetooth jeweils den nächsten Ausschnitt. So schwimmt ein Fisch am rechten Rand aus einem Fernseher und links in den nächsten hinein.
 

@@ -20,7 +20,7 @@ CLICK = r"""
     for (const button of buttons) {
         const label = (button.innerText || button.value || button.getAttribute("aria-label") || "")
             .replace(/\s+/g, " ").trim().toLowerCase();
-        if (!labels.includes(label) || !visible(button) || button.matches(':disabled, [aria-disabled="true"]')) continue;
+        if (!labels.includes(label.replace(/[.!›»]+$/, "").trim()) || !visible(button) || button.matches(':disabled, [aria-disabled="true"]')) continue;
         const form = button.form || button.closest("form");
         if (form && [...form.elements].some(el => visible(el) &&
             (el.type === "password" || (el.type === "checkbox" && el.required && !el.checked)))) continue;
@@ -102,7 +102,7 @@ class Browser:
 def online():
     result = subprocess.run(
         ["/usr/bin/curl", "--noproxy", "*", "--interface", "wlan0", "--max-time", "4",
-         "-s", "-o", "/dev/null", "-w", "%{http_code}", PROBE.replace("http:", "https:", 1)],
+        "-s", "-o", "/dev/null", "-w", "%{http_code}", PROBE.replace("http:", "https:", 1)],
         capture_output=True, text=True, timeout=6,
     )
     return result.returncode == 0 and result.stdout == "204"
@@ -115,7 +115,9 @@ def portal_login(browser):
     labels = ["online gehen", "jetzt online gehen", "kostenlos online gehen",
               "jetzt kostenlos online gehen"]
     clicked = False
-    for _ in range(16):
+    for attempt in range(16):
+        if attempt == 5 and not clicked:
+            browser.call("Page.navigate", {"url": PORTAL + "/wlan/start.do"}, session)
         result = browser.call("Runtime.evaluate", {
             "expression": f"{CLICK}({json.dumps(labels)})",
             "returnByValue": True, "userGesture": True,

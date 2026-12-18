@@ -5,6 +5,7 @@ Wants=NetworkManager.service
 
 [Service]
 Type=exec
+EnvironmentFile=-/etc/aquawall/proxy.env
 StateDirectory=aquawall
 RuntimeDirectory=aquawall
 ExecStart=/usr/bin/python3 -B /opt/aquawall/online.py

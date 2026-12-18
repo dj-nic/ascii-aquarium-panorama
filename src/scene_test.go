@@ -63,7 +63,7 @@ func TestLive(t *testing.T) {
 	if p, _ := a.current(now); p.Call != "DLH123" {
 		t.Fatal(p)
 	}
-	if p, _ := a.current(now.Add(241 * time.Second)); p.Call != "" {
+	if p, _ := a.current(now.Add(1801 * time.Second)); p.Call != "" {
 		t.Fatal(p)
 	}
 }

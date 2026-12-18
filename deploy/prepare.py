@@ -1,0 +1,48 @@
+"""Build the master-only payload, offline kit and Pi Connect fallback."""
+import base64
+import hashlib
+import io
+import tarfile
+import zipfile
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+repo = here.parent
+out = repo / "outputs"
+out.mkdir(exist_ok=True)
+payload = out / "master.tar.xz"
+files = {name:(repo/"src"/name).read_bytes() for name in (
+    "online.py", "schedule.py", "wall.py", "clockfix.py", "ascii-hotspot-portal",
+    "ascii-aquarium.service", "aquawall-online.service", "COPYING")}
+files["renderer"] = (repo/"renderer").read_bytes()
+files["install-v3.sh"] = (here/"install-v3.sh").read_bytes()
+digest = lambda data: hashlib.sha256(data).hexdigest()
+files["SHA256SUMS"] = "".join(f"{digest(data)}  {name}\n" for name,data in files.items()).encode()
+with tarfile.open(payload,"w:xz") as tar:
+    for name,data in files.items():
+        info = tarfile.TarInfo(name)
+        info.mode = 0o755 if name=="renderer" else 0o644
+        info.size = len(data)
+        tar.addfile(info,io.BytesIO(data))
+data = payload.read_bytes()
+sha = digest(data)
+with zipfile.ZipFile(out/"Master-V3-SD.zip","w",zipfile.ZIP_DEFLATED) as z:
+    z.write(payload,payload.name)
+    z.writestr("SHA256SUMS",sha+"  master.tar.xz\n")
+    z.writestr("update.sh",(here/"update.sh").read_text().replace("DIGEST",sha))
+    for f in ("Update.ps1","Update.cmd"):
+        z.write(here/f,f)
+
+# The download and hash check run as the signed-in user before sudo.
+end = "echo '"+sha+"  master.tar.xz' | sha256sum -c - && tar -xJf master.tar.xz && sudo systemd-run --collect --wait --unit=aqua-v3-install /bin/bash \"$PWD/install-v3.sh\""
+cmd = """(set -e; cd "$(mktemp -d)"; curl -fSL --max-time 180 --retry 2 --proto '=https' -o master.tar.xz 'DOWNLOAD_URL'; """+end+")"
+(out/"Befehl.ps1").write_text((here/"Link.ps1").read_text().replace("COMMAND",cmd.replace("'","''")),encoding="utf-8-sig")
+encoded = base64.b64encode(data).decode()
+with zipfile.ZipFile(out/"Master-V3-Text.zip","w",zipfile.ZIP_DEFLATED) as z:
+    z.writestr("000.txt",'mkdir -p -m700 ~/aqua-'+sha[:12]+' && cd ~/aqua-'+sha[:12]+'\n')
+    for n,i in enumerate(range(0,len(encoded),48000),1):
+        block = encoded[i:i+48000]
+        lines = "\n".join(block[j:j+1000] for j in range(0,len(block),1000))
+        z.writestr(f"{n:03}.txt",f"base64 -d > part{n:03} <<'END'\n{lines}\nEND\n")
+    z.writestr("999.txt","cat part??? > master.tar.xz && "+end+"\n")
+print(sha, len(data), n)

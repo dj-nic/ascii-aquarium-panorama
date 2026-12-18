@@ -66,15 +66,15 @@ func (w Weather) kind() string {
 		return "Klar"
 	}
 }
-func (s screen) info(now time.Time, w Weather, t float64) {
+func (s screen) info(now time.Time, w Weather, t float64, x int) {
 	if now.IsZero() {
 		return
 	}
 	if !w.Valid || now.Second() < 45 {
-		s.clock(now)
+		s.clock(now, x)
 		return
 	}
-	x := s.w - 38
+
 	for y := 0; y < 4; y++ {
 		s.put(x, y, white, strings.Repeat(" ", 38))
 	}
@@ -193,6 +193,8 @@ type Scene struct {
 	old        []cell
 	data       feed
 	lastRead   int64
+	trip       int
+	selected   feed
 }
 
 func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
@@ -226,7 +228,7 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 		a.lastWidth = s.w
 	}
 	if air {
-		if now.Unix() != a.lastRead {
+		if now.Unix()/5 != a.lastRead/5 || !a.wasAirport {
 			a.lastRead = now.Unix()
 			if f, err := os.Open("/run/aquawall/flights.json"); err == nil {
 				next := readReports(f, now)
@@ -238,7 +240,12 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 				a.data = feed{status: "Flugplan"}
 			}
 		}
-		s.runway(airport{index: int(t / duration), elapsed: math.Mod(t, duration), time: t, data: a.data}, now, w)
+		idx := int(t / duration)
+		if a.trip != idx+1 || !a.wasAirport {
+			a.trip = idx + 1
+			a.selected = a.data
+		}
+		s.runway(airport{index: idx, elapsed: math.Mod(t, duration), time: t, data: a.selected}, now, w)
 	} else {
 		speed := t * 1.3
 		for x := 0; x < s.w; x++ {
@@ -260,7 +267,7 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 		s.decor(now, t, w, false)
 		if winter {
 			s.tree(s.w*3/4, int(t*2))
-			s.put((s.w-55)/2, 1, gold, " Frohe Weihnachten! ")
+			s.put(49, 1, gold, " Frohe Weihnachten! ")
 		}
 		if a.wasAirport {
 			a.tank.last = speed
@@ -280,7 +287,15 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 			}
 		}
 	}
-	s.info(now, w, t)
+	for i := 0; i < n; i++ {
+		x := i*width + 41
+		if i == 0 {
+			x = 1
+		} else if i == n-1 {
+			x = i*width + 81
+		}
+		s.info(now, w, t, x)
+	}
 	if air != a.wasAirport {
 		a.transition = t
 		a.wasAirport = air

@@ -26,7 +26,7 @@ for role in ["master","slave","vorschau"]:
         files["Vorschau.exe"] = (build/"Vorschau.exe").read_bytes()
     else:
         for name, data in sources.items():
-            if name in {"wall.py","online.py","schedule.py","boot.py","forget.py","install.sh",
+            if name in {"wall.py","online.py","schedule.py","clockfix.py","boot.py","forget.py","install.sh",
                         "abschluss.sh",f"install-{role}.sh","ascii-aquarium-tv","ascii-hotspot-portal"} or name.endswith((".service",".timer")):
                 files[name] = data
         files["renderer"] = (build/"renderer").read_bytes()

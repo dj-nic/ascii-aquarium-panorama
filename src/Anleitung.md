@@ -1,4 +1,4 @@
-# ASCIIQuarium Panorama 2
+# ASCIIQuarium Panorama 3
 
 ## Vorschau auf Windows
 
@@ -42,7 +42,7 @@ An jedem Samsung Anynet+ aktivieren. Sleep-Timer und automatische Abschaltung be
 
 - Montag bis Freitag nach Berliner Zeit um 07:30 einschalten und um 16:00 ausschalten. Feiertage werden offline mit python3-holidays berechnet. Bei Neuinstallation gilt Niedersachsen. Bei einem Update den vorhandenen Wert in `/etc/ascii-aquarium/bundesland` prüfen und für Oldenburg auf NI setzen. Weitere freie Tage in `/etc/ascii-aquarium/ruhetage.txt` eintragen, jeweils ein Datum wie 2026-12-24 pro Zeile. Nach Änderungen neu starten.
 - Ohne bestätigte Uhrzeit läuft das Aquarium ohne Uhr. Der Master weckt keinen Fernseher. Die zusätzliche Leiser-Taste funktioniert unabhängig von der Uhrzeit. Nach Zeitsynchronisation wird der aktuelle Sollzustand übernommen.
-- Vormittags läuft das Aquarium mit 130 % Tempo. Von 12 bis 16 Uhr erscheint der Flughafen Frankfurt. Die Jahreszeiten wechseln am 1. März, Juni, September und Dezember. Die Winterdekoration bleibt bis Ende Februar. Rechts erscheinen 45 Sekunden Uhr und Datum, dann 15 Sekunden Wetter in zwei Ansichten, sofern eine passende Vorhersage vorliegt.
+- Vormittags läuft das Aquarium mit 130 % Tempo. Von 12 bis 16 Uhr erscheint der Flughafen Frankfurt. Die Jahreszeiten wechseln am 1. März, Juni, September und Dezember. Die Winterdekoration bleibt bis Ende Februar. Auf jedem Bildschirm erscheinen 45 Sekunden Uhr und Datum, dann 15 Sekunden Wetter in zwei Ansichten, sofern eine passende Vorhersage vorliegt.
 - Die Wetterdaten für Oldenburg kommen von [Open-Meteo](https://open-meteo.com/) unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Die Wettervorhersage wird für sieben Tage zwischengespeichert. Die Fluganimation ist simuliert und verwendet zeitweise aktuelle Kennungen aus der Umgebung von FRA von [adsb.lol](https://www.adsb.lol/) unter [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Sie ist keine verbindliche Flugauskunft. Vor öffentlichem oder gewerblichem Einsatz die Nutzungsbedingungen der Datenanbieter prüfen.
 
 ## Einmaliger Abschluss nach dem Test
@@ -58,7 +58,7 @@ sudo reboot
 
 Bis zum Abschluss bleibt bei Neuinstallationen das bisherige Netzwerk für Tests aktiv. Nach Abschluss bleibt das WLAN der Slaves aus. Der Master versucht beim Boot maximal zehn Minuten lang das offene WLAN **Telekom**. Bei Erfolg schaltet er WLAN früher ab. Er versucht den kostenlosen Zugang im erkannten Telekom-Portal per Chromium. Änderungen am Portal, Anmeldepflicht oder eine stark falsche Uhr können das verhindern. Die HTTPS-Prüfung bleibt aktiv.
 
-An Arbeitstagen folgen kurze Fenster von höchstens etwa zwei Minuten für Wetter stündlich von 07:30 bis 15:30 und Flugdaten halbstündlich von 12:00 bis 15:30. Bei fehlender Uhrzeit erfolgt stündlich ein neuer Versuch. Bei dauerhaft fehlendem Zugang ist Ethernet für die Zeitsynchronisation eine Alternative.
+An Arbeitstagen folgen kurze Fenster von höchstens etwa zwei Minuten für Wetter stündlich von 07:30 bis 15:30 und Flugdaten über WLAN halbstündlich und bei LAN jede Minute von 12:00 bis 15:30. Bei fehlender Uhrzeit erfolgt stündlich ein neuer Versuch. Bei dauerhaft fehlendem Zugang ist Ethernet für die Zeitsynchronisation eine Alternative.
 
 ## Diagnose
 
