@@ -10,8 +10,12 @@ import (
 	_ "time/tzdata"
 )
 
-const width = 120
-const height = 33
+func grid(scale int) (int, int) {
+	if scale == 200 {
+		return 120, 33
+	}
+	return 160, 45
+}
 
 var berlin = func() *time.Location {
 	z, err := time.LoadLocation("Europe/Berlin")
@@ -201,6 +205,7 @@ type Scene struct {
 
 func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 	winter := !now.IsZero() && (now.Month() == 12 || now.Month() <= 2)
+	width, height := grid(a.options.Scale)
 	s := screen{width * n, height, make([]cell, width*n*height), winter}
 	start, end := a.options.AirportStart, a.options.Close
 	if end == 0 {
@@ -290,7 +295,7 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 		s.decor(now, t, w, false)
 		if winter {
 			s.tree(s.w*3/4, int(t*2))
-			s.put(49+int(t/90)%3, 1, gold, " Frohe Weihnachten! ")
+			s.put(width/2-11+int(t/90)%3, 1, gold, " Frohe Weihnachten! ")
 		}
 		if a.wasAirport {
 			a.tank.last = speed
@@ -316,11 +321,11 @@ func (a *Scene) draw(n int, t float64, now time.Time, w Weather) screen {
 		}
 	}
 	for i := 0; i < n; i++ {
-		x := i*width + 41
+		x := i*width + (width-38)/2
 		if i == 0 {
 			x = 1
 		} else if i == n-1 {
-			x = i*width + 81
+			x = i*width + width - 39
 		}
 		s.info(now, w, t, x+int(t/90)%3-1)
 	}

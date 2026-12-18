@@ -1,68 +1,78 @@
 package main
 
-import (
-	"io"
-	"os"
-	"strings"
-)
+import "strings"
 
-// Expand outlines in console space but preserve labels, faces and small symbols.
-func detail(src []byte, n int) []byte {
-	out := make([]byte, n*160*45*2)
-	for i := 0; i < n; i++ {
-		for y := 0; y < 33; y++ {
-			row := src[(y*n+i)*240:][:240]
-			for x := 0; x < 120; x++ {
-				// Keep words and numbers contiguous on the finer grid.
-				if isLetter(row[2*x]) {
-					end := x + 1
-					for end < 120 && (isLetter(row[2*end]) || strings.ContainsRune(".:-", rune(row[2*end]))) {
-						end++
+func gridForScreen(s screen) (int, int) {
+	if s.h == 45 {
+		return 160, 45
+	}
+	return 120, 33
+}
+
+// All geometry is in sprite-local coordinates, independent of screen position.
+var fineFish = func() [len(originalFish)]fishArt {
+	var result [len(originalFish)]fishArt
+	for i, f := range originalFish {
+		var rows []fishRow
+		w := 0
+		for j, row := range f.rows {
+			var shape, mask strings.Builder
+			for k := range len(row.shape) {
+				c, m := row.shape[k], row.mask[k]
+				shape.WriteByte(c)
+				mask.WriteByte(m)
+				if k%3 == 1 && k+1 < len(row.shape) {
+					if !strings.ContainsRune(" _-~?=", rune(c)) {
+						c = ' '
+						m = ' '
 					}
-					if end-x >= 3 {
-						offset := x*4/3 + (end-x)/6
-						dest := ((y*45/33*n+i)*160 + offset) * 2
-						copy(out[dest:], row[x*2:end*2])
-						x = end - 1
-						continue
-					}
-				}
-				ch := row[2*x]
-				if ch == 0 {
-					continue
-				}
-				xx := x * 4 / 3
-				yy := y * 45 / 33
-				put := func(j, k int, c byte) { idx := ((k*n+i)*160 + j) * 2; out[idx] = c; out[idx+1] = row[2*x+1] }
-				put(xx, yy, ch)
-				if (x+1)*4/3-xx > 1 && x < 119 && row[2*x+2] != 0 {
-					if strings.ContainsRune("_-=~.\\/", rune(ch)) {
-						put(xx+1, yy, ch)
-					} else if strings.ContainsRune("_-=~", rune(row[2*x+2])) {
-						put(xx+1, yy, row[2*x+2])
-					}
-				}
-				if (y+1)*45/33-yy > 1 && y < 32 && strings.ContainsRune("|/\\()", rune(ch)) {
-					if src[((y+1)*n+i)*240+2*x] != 0 {
-						put(xx, yy+1, '|')
-					}
+					shape.WriteByte(c)
+					mask.WriteByte(m)
 				}
 			}
+			w = max(w, shape.Len())
+			rows = append(rows, fishRow{shape.String(), mask.String()})
+			if j%4 == 1 && len(f.rows) >= 6 && j+2 < len(f.rows) {
+				// A separate band of scales without duplicating eyes or mouths.
+				r := []byte(shape.String())
+				colors := []byte(mask.String())
+				for k, c := range r {
+					if colors[k] == '4' || c == 'o' || c == 'O' {
+						r[k] = ' '
+						colors[k] = ' '
+					}
+					if c == ' ' && k > w/3 && k < 2*w/3 && k%3 == 0 {
+						r[k] = '.'
+						colors[k] = '3'
+					}
+				}
+				rows = append(rows, fishRow{string(r), string(colors)})
+			}
 		}
+		result[i] = fishArt{w, rows}
 	}
-	return out
-}
-func isLetter(c byte) bool {
-	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
-}
-func enlarge() {
-	buf := make([]byte, 7920)
-	for {
-		if _, err := io.ReadFull(os.Stdin, buf); err != nil {
-			return
+	return result
+}()
+
+func wideAircraft(p aircraft) aircraft {
+	// Extend the cabin ahead of the cockpit, preserve tail, label and nose.
+	extra := p.width / 3
+	rows := append([]string(nil), p.rows...)
+	for i, line := range rows {
+		pos := max(p.labelX+len(p.title), p.width-8)
+		if len(line) <= pos {
+			continue
 		}
-		if _, err := os.Stdout.Write(detail(buf, 1)); err != nil {
-			return
+		fill := strings.Repeat("_", extra)
+		if i == p.labelY {
+			fill = strings.Repeat(" o", extra/2) + strings.Repeat(" ", extra%2)
 		}
+		if i > p.labelY+1 {
+			fill = strings.Repeat(" ", extra)
+		}
+		rows[i] = line[:pos] + fill + line[pos:]
 	}
+	p.width += extra
+	p.rows = rows
+	return p
 }

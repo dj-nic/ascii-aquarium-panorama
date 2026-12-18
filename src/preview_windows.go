@@ -21,7 +21,7 @@ func preview() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	var scene Scene
+	scenes := map[int]*Scene{150: {}, 200: {}}
 	var lock sync.Mutex
 	start := time.Now()
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -38,6 +38,12 @@ func preview() {
 			return
 		}
 		t := time.Since(start).Seconds() + float64(value("jump"))
+		scale := value("scale")
+		if scale != 200 {
+			scale = 150
+		}
+		scene := scenes[scale]
+		scene.options.Scale = scale
 		hour := value("hour")
 		date := func(h int) time.Time { return time.Date(2026, time.Month(value("month")), 15, h, 0, 0, 0, berlin) }
 		if hour == 22 {
@@ -52,9 +58,7 @@ func preview() {
 		sky := Weather{true, value("code"), float64(value("temp")), 16, 45, 2, 14, date(8).Unix(), date(17).Unix()}
 		w.Header().Set("Content-Type", "application/octet-stream")
 		data := scene.draw(n, t, now, sky).packed()
-		if value("scale") == 150 {
-			data = detail(data, n)
-		}
+
 		w.Write(data)
 	})
 	url := "http://" + listener.Addr().String()

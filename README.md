@@ -1,8 +1,10 @@
-# ASCII Aquarium Panorama 4
+# ASCII Aquarium Panorama 4.1
+
+[4.1 installieren und per Bluetooth aktualisieren](docs/Panorama41.md)
 
 [Version 4 · Befehle, Temperaturregelung und Skalierung](docs/Panorama4.md)
 
-[Master über Pi Connect oder SD-Karte aktualisieren](docs/Update.md)
+[Master über Pi Connect oder Textdateien aktualisieren](docs/Update.md)
 
 Eine durchgehende ASCII-Szene für einen oder mehrere Fernseher. Ein Raspberry Pi links berechnet das ganze Bild. Weitere Pis zeigen über Bluetooth jeweils den nächsten Ausschnitt. So schwimmt ein Fisch am rechten Rand aus einem Fernseher und links in den nächsten hinein.
 

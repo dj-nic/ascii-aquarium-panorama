@@ -26,12 +26,12 @@ func TestPanels(t *testing.T) {
 			now := time.Date(2026, 12, 17, 13, 0, sec, 0, berlin)
 			s := scene.draw(n, float64(sec), now, Weather{Valid: true})
 			for i := 0; i < n; i++ {
-				x := 120 * i
+				x := 160 * i
 				if i > 0 {
 					if i == n-1 {
-						x += 81
+						x += 121
 					} else {
-						x += 41
+						x += 61
 					}
 				} else {
 					x++
@@ -46,7 +46,7 @@ func TestPanels(t *testing.T) {
 					t.Fatal(n, i, sec)
 				}
 			}
-			if !strings.Contains(text(s)[:120], "FRANKFURT") {
+			if !strings.Contains(text(s)[:160], "FRANKFURT") {
 				t.Fatal("panel collision")
 			}
 		}

@@ -4,7 +4,7 @@
 
 1. [schedule.py](../src/schedule.py) ermittelt am Master anhand der bestätigten Systemzeit die Szene, den Betriebszustand und die Restzeit bis 16 Uhr. [online.py](../src/online.py) aktualisiert Wetter und Flugkennungen unabhängig von der Animation.
 2. [wall.py](../src/wall.py) startet den Go-Renderer als lokalen Prozess. Pro Bild übergibt Python eine JSON-Zeile mit der Anzahl der Geräte, Zeit und Wetter. [main.go](../src/main.go) liefert je Zeichen zwei Bytes für Zeichen und Farbe. Die Zeilen umfassen die gesamte Reihe.
-3. Der Master zerlegt das Bild in 120 × 33 Zeichen je Fernseher. Über Bluetooth Classic auf RFCOMM-Kanal 21 bekommt jeder Slave seinen komprimierten Ausschnitt, einen Zeitstempel und den TV-Zustand. Die Zielrate liegt bei 20 Bildern pro Sekunde.
+3. Der Master zerlegt das Bild in 160 × 45 oder 120 × 33 Zeichen je Fernseher. Über Bluetooth Classic auf RFCOMM-Kanal 21 bekommt jeder Slave seinen komprimierten Ausschnitt, einen Zeitstempel und den TV-Zustand. Die Zielrate liegt bei 20 Bildern pro Sekunde.
 4. Die Geräte gleichen monotone Uhren ab und puffern die Anzeige um 180 ms. Jedes Gerät schreibt auf tty8 und bedient seinen eigenen CEC-Anschluss. Bei Ausfall des Masters erscheint nach etwa drei Sekunden ein lokales Aquarium. Eine bereits übermittelte Abschaltfrist läuft weiter.
 
 ## Prüfen

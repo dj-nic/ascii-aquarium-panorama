@@ -8,7 +8,7 @@ if (( EUID != 0 )) || [[ $(uname -m) != aarch64 || ! -e /boot/firmware/cmdline.t
     exit 1
 fi
 sha256sum --check SHA256SUMS
-packages=(bluez rfkill python3-dbus python3-holidays python3-yaml console-setup-linux kbd v4l-utils tzdata)
+packages=(openssl bluez rfkill python3-dbus python3-holidays python3-yaml console-setup-linux kbd v4l-utils tzdata)
 if [[ $role == master ]]; then
     packages+=(ca-certificates curl chromium-headless-shell chromium-sandbox systemd-timesyncd)
 fi
@@ -25,7 +25,7 @@ fi
 install -d /opt/aquawall /etc/aquawall /etc/ascii-aquarium /usr/local/libexec /etc/ascii-hotspot
 install -m 0600 group.key /etc/aquawall/key
 install -m 0755 renderer /opt/aquawall/
-install -m 0644 wall.py online.py schedule.py clockfix.py settings.py forget.py /opt/aquawall/
+install -m 0644 wall.py btupdate.py release.pub online.py schedule.py clockfix.py settings.py forget.py /opt/aquawall/
 if [[ ! -f /etc/aquawall/settings.json ]]; then install -m0644 settings.json /etc/aquawall/; fi
 install -m 0755 aqua ascii-aquarium-tv /usr/local/bin/
 install -m 0644 ascii-aquarium-guard.* /etc/systemd/system/

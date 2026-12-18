@@ -2,9 +2,9 @@
 
 ## Versionswechsel
 
-Auf dem Windows-PC mit angemeldeter GitHub CLI das Paket Pi-Connect-V4.zip entpacken und Pi-Connect.cmd starten. Den kopierten Befehl gleich im Pi-Connect-Terminal ausführen. Er enthält eine zeitlich begrenzte URL zum schlüsselfreien Paket. Den Link privat halten. Bei einem blockierten Download siehe [SD- und Textverfahren](Update.md). Das Update erkennt die installierte Rolle selbst. Bei der SD-Variante nur eine vorbereitete Karte mit abgeschlossener Erstinstallation einlegen.
+[Anleitung für Master, Slave und Bluetooth-Updates](Panorama41.md)
 
-Das Master-Update reicht für die Animationen der ganzen Reihe. Die Schrift ist eine lokale Konsoleneinstellung. Auf jedem aktualisierten Pi ist 150 % voreingestellt. Ältere Slaves verwenden weiter 200 %. Das Bluetooth-Bild bleibt bei 120 × 33 Zeichen. Der lokale Detailrenderer erweitert es auf 160 × 45, ergänzt Konturen und hält Wörter zusammen. Große Motive behalten annähernd ihre Fläche. Es entstehen keine zusätzlichen unabhängigen Positionen in der übertragenen Szene. Die HDMI-Ausgabe bleibt Full HD. Die Windows-Vorschau ermöglicht einen direkten Vergleich.
+Bei 150 % berechnet der Master direkt 160 × 45 Zeichen pro Bildschirm. Bei 200 % sind es 120 × 33. Die HDMI-Ausgabe bleibt Full HD.
 
 ## Terminal
 
@@ -33,6 +33,6 @@ Der Watchdog erwartet regelmäßige erfolgreiche Bildausgaben und startet den Di
 
 ## Motive
 
-Fischschwarm, Hai, Schatztruhe, U-Boot, Quallen, Taucher, Krake, Schildkröte, Wrack und Strömung ergänzen das Aquarium. Wal und Schatzfund erscheinen im Aquarium, UFO, Ballon und Luftschiff auch am Flughafen. Rund um Ostern, Halloween und Neujahr gibt es weitere Motive. Zeiten für seltene Ereignisse zählen ab Programmstart. Ein Szenenwechsel kann ein Ereignis überspringen.
+Fischschwarm, Hai, Schatztruhe, U-Boot, Quallen, Taucher, Krake, Schildkröte und Strömung ergänzen das Aquarium. Wal und Schatzfund erscheinen im Aquarium, UFO, Ballon und Luftschiff auch am Flughafen. Rund um Ostern, Halloween und Neujahr gibt es weitere Motive. Zeiten für seltene Ereignisse zählen ab Programmstart. Ein Szenenwechsel kann ein Ereignis überspringen.
 
 Sonderlackierungen, Durchstarten, Beleuchtung und Wettereffekte sind simuliert. Die Nachtansicht lässt sich nach Sonnenuntergang über die Szenenauswahl oder jederzeit in der Windows-Vorschau testen. Wettereffekte richten sich nach der Vorhersage für Oldenburg. Der Farbwechsel verwendet die gemeldeten Sonnenaufgangs- und Untergangszeiten.

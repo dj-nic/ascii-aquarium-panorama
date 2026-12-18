@@ -29,7 +29,7 @@ func TestAllScenes(t *testing.T) {
 				}
 				now := time.Date(2026, month, 12, hour, 0, i%60, 0, berlin)
 				f := scene.draw(n, float64(i)*1.5, now, Weather{Valid: true, Code: []int{0, 3, 45, 61, 71, 95}[i%6]})
-				if len(f.packed()) != n*120*33*2 {
+				if len(f.packed()) != n*160*45*2 {
 					t.Fatal(n)
 				}
 				if i == 100 {

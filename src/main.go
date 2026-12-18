@@ -9,7 +9,7 @@ import (
 )
 
 type Request struct {
-	Count               int
+	Count, Scale        int
 	Mode                string
 	Speed, Events       float64
 	Fish                int
@@ -19,15 +19,11 @@ type Request struct {
 }
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "detail" {
-		enlarge()
-		return
-	}
 	if len(os.Args) == 1 || os.Args[1] != "render" {
 		preview()
 		return
 	}
-	var scene Scene
+	scenes := map[int]*Scene{150: {}, 200: {}}
 	start := time.Now()
 	decoder := json.NewDecoder(os.Stdin)
 	for {
@@ -42,6 +38,10 @@ func main() {
 		if r.Now > 0 {
 			now = time.Unix(r.Now, 0).In(berlin)
 		}
+		if r.Scale != 200 {
+			r.Scale = 150
+		}
+		scene := scenes[r.Scale]
 		scene.options = r
 		data := scene.draw(r.Count, time.Since(start).Seconds(), now, r.Weather).packed()
 		if _, err := os.Stdout.Write(data); err != nil {

@@ -22,7 +22,8 @@ from pathlib import Path
 ROOT = Path("/opt/aquawall")
 STATE = Path("/var/lib/aquawall")
 RUN = Path("/run/aquawall")
-SIZE = 120 * 33 * 2
+SCALE=settings.OPTIONS["Scale"]
+SIZE=14400 if SCALE==150 else 7920
 CHANNEL = 21
 HEADER = struct.Struct("!dBHH")
 CLOCK = struct.Struct("!d")
@@ -165,8 +166,10 @@ def publish(sock, addr, key, row):
             output = row.join(addr, MONO())
             try:
                 while True:
-                    if read(sock, 1) != b"T":
+                    request=read(sock,1)
+                    if request not in (b"T",b"N"):
                         raise ValueError("Protokoll")
+                    output.scale=150 if request==b"N" else 200
                     clock = CLOCK.pack(MONO())
                     sock.sendall(clock + mac(secret, clock))
                     for _ in range(100):
@@ -204,7 +207,7 @@ def follow(sock, secret, inbox):
     samples = collections.deque(maxlen=10)
     while True:
         start = MONO()
-        sock.sendall(b"T")
+        sock.sendall(b"N" if SCALE==150 else b"T")
         clock = read(sock, 8)
         end = MONO()
         if not hmac.compare_digest(mac(secret, clock), read(sock, 16)):
@@ -251,15 +254,17 @@ def connect(key, alias, inbox):
 
 
 def tile(data, count, index):
-    stride = 240 * count
-    return b"".join(data[p:p+240] for p in range(index*240, len(data), stride))
+    cols=320 if len(data)==14400*count else 240
+    stride = cols * count
+    return b"".join(data[p:p+cols] for p in range(index*cols, len(data), stride))
 
 
 def render(engine, count, config):
     engine.stdin.write(json.dumps(dict(config, Count=count)).encode()+b"\n")
     engine.stdin.flush()
-    data = engine.stdout.read(count*SIZE)
-    if len(data) != count*SIZE:
+    size=count*(14400 if config.get("Scale",150)==150 else 7920)
+    data = engine.stdout.read(size)
+    if len(data) != size:
         raise RuntimeError("Renderer beendet")
     return data
 
@@ -338,7 +343,12 @@ def animate(master, row, incoming, frames, commands):
                 config["Mode"]=settings.MODE.read_text().strip() if settings.MODE.exists() else "auto"
             outputs = row.snapshot(MONO()) if master else []
             count = 1+len(outputs)
+            config["Scale"]=SCALE
             data = render(engine, count, config)
+            grids={SCALE:data}
+            targets=[getattr(q,"scale",None) for q in outputs]
+            for scale in set(targets)-{None,SCALE}:
+                grids[scale]=render(engine,count,dict(config,Scale=scale))
             stamp = MONO()
             local = tile(data, count, 0)
             if master and not config.get("Now"):
@@ -350,8 +360,8 @@ def animate(master, row, incoming, frames, commands):
                 local = b"".join(bytes((ch,93)) for ch in line.encode("ascii","replace")) + local[240:]
             latest(frames, (stamp, local))
             for index, output in enumerate(outputs, 1):
-                if output is not None:
-                    latest(output, (stamp, action, remaining, tile(data, count, index)))
+                if output is not None and targets[index-1] is not None:
+                    latest(output, (stamp, action, remaining, tile(grids[targets[index-1]], count, index)))
             counter+=1
             if master and stamp-last_stats>=3:
                 temp=settings.temperature()
@@ -364,21 +374,14 @@ def animate(master, row, incoming, frames, commands):
 
 
 def display(screen, frames):
-    fine=settings.OPTIONS["Scale"]==150 and screen.getmaxyx()==(45,160)
-    if fine:
-        with subprocess.Popen([ROOT/"renderer","detail"],stdin=-1,stdout=-1) as proc:
-            return paint(screen,frames,proc)
-    return paint(screen,frames,None)
-
-def paint(screen,frames,proc):
-    rows,cols=(45,160) if proc else (33,120)
+    rows,cols=(45,160) if SCALE==150 else (33,120)
     size=rows*cols*2
     curses.curs_set(0)
     screen.leaveok(True)
     for i in range(1,8):
         curses.init_pair(i,i,0)
     previous = b""
-    redraw = 0
+    notify_at = 0
     was_active = False
     check = 0
     while True:
@@ -391,19 +394,9 @@ def paint(screen,frames,proc):
             except OSError:
                 active = True
             if active and not was_active:
-                redraw = 0
+                screen.clearok(True)
+                previous = b""
             was_active = active
-        if now >= redraw:
-            screen.clearok(True)
-            screen.touchwin()
-            previous = b""
-            redraw = now + 5
-        if proc:
-            proc.stdin.write(frame)
-            proc.stdin.flush()
-            frame=proc.stdout.read(size)
-            if len(frame)!=size:
-                raise RuntimeError("Detail-Renderer beendet")
         if screen.getmaxyx() != (rows,cols):
             raise RuntimeError("Falsches Konsolenraster")
         for pos in range(0,size,2):
@@ -420,10 +413,10 @@ def paint(screen,frames,proc):
             draw(y,x,char if 32<=char<127 else 32,attr)
         time.sleep(max(0,stamp+DELAY-MONO()))
         screen.refresh()
-        if os.getenv("WATCHDOG_USEC") and now>=getattr(paint,"notify_at",0):
+        if os.getenv("WATCHDOG_USEC") and now>=notify_at:
             with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as sock:
                 sock.sendto(b"WATCHDOG=1",os.environ["NOTIFY_SOCKET"].replace("@",chr(0),1) if os.environ["NOTIFY_SOCKET"].startswith("@") else os.environ["NOTIFY_SOCKET"])
-            paint.notify_at=now+5
+            notify_at=now+5
         previous = frame
 
 
@@ -439,7 +432,9 @@ if __name__ == "__main__":
     if master:
         daemon(serve,row,key,alias)
     else:
+        import btupdate
         daemon(connect,key,alias,incoming)
+        daemon(btupdate.listen,key)
     daemon(controller,commands)
     daemon(animate,master,row,incoming,frames,commands)
     curses.wrapper(display,frames)

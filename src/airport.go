@@ -363,6 +363,9 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 		s.put(d+6, 8, cyan, " \\__\\")
 	}
 	p := fleet[a.index%len(fleet)]
+	if s.h == 45 {
+		p = wideAircraft(p)
+	}
 	arrival := a.index%2 == 1
 	// Die Landung ist das zeitliche Gegenstück zum beschleunigten Start.
 	u := a.elapsed / duration
@@ -381,6 +384,9 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	gear := climb < 0.32
 	if live.Call != "" {
 		p = live.silhouette()
+		if s.h == 45 {
+			p = wideAircraft(p)
+		}
 		if !strings.HasPrefix(live.Call, "DLH") && !strings.HasPrefix(live.Call, "GEC") {
 			p.title = live.Call[:3]
 			p.rows = append([]string(nil), p.rows...)
@@ -468,9 +474,10 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	if p.title == "Lufthansa Cargo" {
 		number = "LH 8402"
 	}
-	shift := int(a.time/90)%3 - 2
+	panel, _ := gridForScreen(s)
+	shift := panel - 120 + int(a.time/90)%3 - 2
 	for row := 0; row < 4; row++ {
-		s.put(75, row, white, strings.Repeat(" ", 45))
+		s.put(panel-45, row, white, strings.Repeat(" ", 45))
 	}
 	s.put(78+shift, 0, gold, p.title+"  /  FRANKFURT")
 	if live.Call != "" {
@@ -504,7 +511,7 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 		s.put(i, 4, []int{red, gold, green, white}[(i/4+int(a.time*2))%4], "o")
 	}
 	if s.winter {
-		s.put(48, 1, red, "  Frohe Weihnachten! ")
-		s.put(50, 2, green, "*   *   *   *   *")
+		s.put(panel/2-12, 1, red, "  Frohe Weihnachten! ")
+		s.put(panel/2-10, 2, green, "*   *   *   *   *")
 	}
 }

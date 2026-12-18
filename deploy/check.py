@@ -9,7 +9,7 @@ import base64
 from pathlib import Path
 
 out = Path(__file__).resolve().parents[1]/"outputs"
-with zipfile.ZipFile(out/"Master-V4-Text.zip") as z:
+with zipfile.ZipFile(out/"Master-4.1-Text.zip") as z:
     reconstructed = b"".join(base64.b64decode(b"".join(z.read(n).splitlines()[1:-1])) for n in sorted(z.namelist())[1:-1])
     assert reconstructed == (out/"master.tar.xz").read_bytes()
 for role,failure in [("master",False),("master",True),("slave",False)]:
@@ -19,7 +19,7 @@ for role,failure in [("master",False),("master",True),("slave",False)]:
         with tarfile.open(out/"master.tar.xz") as tar:
             tar.extractall(stage,filter="data")
         script=(stage/"install-v4.sh").read_text()
-        for folder in ("/usr/local/bin","/opt/aquawall","/etc/systemd/system","/etc/aquawall","/usr/local/libexec","/var/backups","/run"):
+        for folder in ("/usr/local/bin","/opt/aquawall","/etc/systemd/system","/etc/aquawall","/usr/local/libexec","/var/backups","/var/lib/aquawall","/run"):
             (root/folder[1:]).mkdir(parents=True,exist_ok=True)
             script=script.replace(folder,tmp+folder)
         for f in ("renderer","wall.py","online.py","schedule.py"):

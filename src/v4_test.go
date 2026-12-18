@@ -15,7 +15,7 @@ func TestV4(t *testing.T) {
 	for _, n := range []int{1, 2, 3, 8} {
 		for _, sec := range []float64{2, 62, 109, 168, 2880, 14800} {
 			frame := scene.draw(n, sec, time.Date(2026, 12, 31, 13, 0, 0, 0, berlin), Weather{Valid: true, Code: 95, Wind: 40})
-			if len(scene.tank.fish) != 4*n || len(detail(frame.packed(), n)) != 14400*n || strings.Contains(text(frame), "FRANKFURT") {
+			if len(scene.tank.fish) != 4*n || len(frame.packed()) != 14400*n || strings.Contains(text(frame), "FRANKFURT") {
 				t.Fatal(n, sec)
 			}
 		}

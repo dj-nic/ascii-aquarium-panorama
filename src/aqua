@@ -4,7 +4,7 @@ from pathlib import Path
 from datetime import datetime
 import urllib.request
 sys.path.insert(0,"/opt/aquawall")
-version="v4.0.0"
+version="v4.1.0"
 def run(*args):
     return subprocess.run(args,check=True)
 cmd=sys.argv[1] if len(sys.argv)>1 else "status"
@@ -12,6 +12,17 @@ role=Path("/etc/aquawall/role").read_text().strip()
 units=["ascii-aquarium.service"]
 if role=="master":
     units.append("aquawall-online.service")
+if cmd in ("versions","update-all"):
+    if os.geteuid():
+        os.execvp("sudo",["sudo","/usr/local/bin/aqua",cmd])
+    if role!="master":sys.exit("Am Master ausführen")
+    if cmd=="update-all":
+        run("systemd-run","--unit=aqua-distribute","--collect","/usr/bin/python3","-B","/opt/aquawall/btupdate.py")
+        print("Fortschritt: journalctl -fu aqua-distribute")
+    else:
+        import btupdate
+        btupdate.update_all(True)
+    sys.exit()
 if cmd=="update":
     repo="dj-nic/ascii-aquarium-panorama"
     if len(sys.argv)==4:
@@ -82,4 +93,4 @@ elif cmd in ("status","diagnose"):
         subprocess.run(["ascii-aquarium-tv","status"],timeout=25)
         subprocess.run(["journalctl","-b","--no-pager","-n","30",*[arg for unit in units for arg in ("-u",unit)]])
 else:
-    sys.exit("aqua status | diagnose | weather | aquarium | airport | auto | restart | scale 150/200 | update [--install] | rollback")
+    sys.exit("aqua status | diagnose | weather | aquarium | airport | auto | restart | scale 150/200 | update [--install] | versions | update-all | rollback")

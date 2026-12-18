@@ -299,11 +299,17 @@ func (a *aquarium) spawn(s screen, slot int) swimmer {
 			index = r.Intn(8)
 		}
 		f.art = &originalFish[index]
+		if s.h == 45 {
+			f.art = &fineFish[index]
+		}
 		if len(f.art.rows) > bottom-top {
 			continue
 		}
 		// 0,25 bis 2,25 Zeichen pro ursprünglichem 100-ms-Schritt.
 		f.velocity = 2.5 + 20*r.Float64()
+		if s.h == 45 {
+			f.velocity *= 4.0 / 3
+		}
 		f.x = float64(1 - f.art.width)
 		if index%2 == 1 {
 			f.x = float64(s.w - 2)

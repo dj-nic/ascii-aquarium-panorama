@@ -48,10 +48,6 @@ func (s screen) reef(t float64, w Weather, now time.Time) {
 			}
 		}
 	}
-	for x := 10; x < s.w; x += 180 {
-		s.art(x, floor-4, 33, "      |\\", "   ___|_\\___", " _/ O  O  O \\___", " \\______/______/", "   ~~~   ~~")
-		s.put(x+3+int(t*4)%12, floor-2, cyan, "><>")
-	}
 	for x := 83; x < s.w; x += 210 {
 		s.art(x, floor-3, pink, "    .---.", "   (o o )", "  _/vvv\\_")
 		for j := 0; j < 6; j++ {
@@ -63,7 +59,11 @@ func (s screen) reef(t float64, w Weather, now time.Time) {
 		x := (34 + 180*i + wave(t*.3, 9)) % s.w
 		y := 15 + wave(t*.45+float64(i), 3)
 		c := lights[(int(t/4)+i)%5]
-		s.art(x, y, c, []string{" .-. ", ".___."}[int(t*2)%2], "("+"..."+")", []string{" )(( ", " ()) "}[int(t*3)%2])
+		if s.h == 45 {
+			s.art(x, y, c, []string{"  .---.  ", "  .~~~.  "}[int(t*2)%2], " / o o \\", "(_______)", []string{" ) ) ( ( ", " ( ( ) ) "}[int(t*3)%2], "  ~   ~")
+		} else {
+			s.art(x, y, c, []string{" .-. ", ".___."}[int(t*2)%2], "("+"..."+")", []string{" )(( ", " ()) "}[int(t*3)%2])
+		}
 	}
 }
 

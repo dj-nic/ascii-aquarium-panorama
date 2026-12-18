@@ -6,7 +6,7 @@ import threading
 import unittest
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 
 import wall
 import online
@@ -18,6 +18,23 @@ class PanoramaTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
+
+    def test_display_repaints_only_on_console_return(self):
+        screen, frames = Mock(), Mock()
+        screen.getmaxyx.return_value = (45,160)
+        frame = b" 0"*7200
+        frames.get.side_effect = [(0,frame)]*5 + [queue.Empty()]
+        with patch.object(wall,"SCALE",150), patch.object(wall,"curses"), \
+             patch.object(wall,"MONO",side_effect=[0,0,5,5,10,10,11,11,12,12]), \
+             patch.object(Path,"read_text",side_effect=["tty8"]*3+["tty1","tty8"]), \
+             patch.dict(wall.os.environ,WATCHDOG_USEC="30000000",NOTIFY_SOCKET="/test"), \
+             patch.object(socket,"socket") as sock, patch.object(wall.time,"sleep"):
+            with self.assertRaises(queue.Empty):
+                wall.display(screen,frames)
+        self.assertEqual(screen.refresh.call_count,5)
+        self.assertEqual(screen.clearok.call_count,2)
+        self.assertEqual(screen.insch.call_count,2)
+        self.assertEqual(sock.return_value.__enter__.return_value.sendto.call_count,3)
 
     def test_positions(self):
         path = self.directory/"row"
@@ -101,23 +118,22 @@ class PanoramaTest(unittest.TestCase):
             self.assertEqual(fetch.call_count,1)
             self.assertGreater(online.flight_retry,wall.MONO()+110)
 
-    def test_redraw(self):
-        from unittest.mock import Mock
+    def test_static_frame(self):
         screen=Mock()
-        screen.getmaxyx.return_value=(33,120)
+        screen.getmaxyx.return_value=(45,160)
         q=Mock()
         frame=bytes(wall.SIZE)
         q.get.side_effect=[(0,frame),(0,frame),(0,frame),StopIteration()]
-        with patch.object(wall,"MONO",side_effect=[1,1,2,2,7,7]), patch.object(wall.curses,"curs_set"), patch.object(wall.curses,"init_pair"):
+        with patch.object(Path,"read_text",return_value="tty8"), patch.object(wall,"MONO",side_effect=[1,1,2,2,7,7]), patch.object(wall.curses,"curs_set"), patch.object(wall.curses,"init_pair"):
             with self.assertRaises(StopIteration):
                 wall.display(screen,q)
-        self.assertEqual(screen.clearok.call_count,2)
-        self.assertEqual(screen.insch.call_count,2)
+        self.assertEqual(screen.clearok.call_count,1)
+        self.assertEqual(screen.insch.call_count,1)
 
     def test_seams(self):
         whole = bytes(i%251 for i in range(3*wall.SIZE))
         pieces=[wall.tile(whole,3,i) for i in range(3)]
-        self.assertEqual(b"".join(tile[j:j+240] for j in range(0,wall.SIZE,240) for tile in pieces),whole)
+        self.assertEqual(b"".join(tile[j:j+320] for j in range(0,wall.SIZE,320) for tile in pieces),whole)
 
 
 if __name__=="__main__":
