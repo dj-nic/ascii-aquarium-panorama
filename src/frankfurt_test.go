@@ -128,3 +128,18 @@ func TestNoDemoWhileWaiting(t *testing.T) {
 		}
 	}
 }
+
+func TestBackgroundFlight(t *testing.T) {
+	now := time.Date(2026, 12, 17, 13, 0, 0, 0, berlin)
+	for _, scale := range []int{150, 200} {
+		w, h := grid(scale)
+		for _, data := range []feed{{list: []report{{Call: "DLH123", stamp: now}}}, {waiting: true}, {status: "Flugplan"}} {
+			s := screen{2 * w, h, make([]cell, 2*w*h), false}
+			s.runway(airport{time: 10, elapsed: 10, data: data}, now, Weather{})
+			frame := text(s)
+			if !strings.HasPrefix(frame[6*s.w+30:], "|LH\\_________") || !strings.HasPrefix(frame[7*s.w+26:], "----") {
+				t.Fatal(scale, data)
+			}
+		}
+	}
+}

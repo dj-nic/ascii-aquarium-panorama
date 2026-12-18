@@ -362,14 +362,8 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 	for i := 1; s.winter && i < s.w; i += 4 {
 		s.put(i, 4, []int{red, gold, green, white}[(i/4+int(a.time*2))%4], "o")
 	}
-	if a.data.waiting {
-		s.traffic(a.time, sky.kind())
-		s.flightPanels([4]string{"FRANKFURT", "Lufthansa Group", "Warte auf neuen Flug", ""}, true, a.time)
-		return
-	}
-	live, reason := a.current(now)
 	// Ein entfernter Überflug mit Kondensstreifen für hohe Fenster.
-	if live.Call == "" && s.h >= 28 {
+	if s.h >= 28 {
 		d := int(math.Mod(a.time*5, float64(s.w+90))) - 20
 		for k := 0; k < 32; k++ {
 			if k < 12 || k%2 == 0 {
@@ -384,6 +378,12 @@ func (s screen) runway(a airport, now time.Time, sky Weather) {
 		s.put(d, 7, white, " \\____\\___\\__)>")
 		s.put(d+6, 8, cyan, " \\__\\")
 	}
+	if a.data.waiting {
+		s.traffic(a.time, sky.kind())
+		s.flightPanels([4]string{"FRANKFURT", "Lufthansa Group", "Warte auf neuen Flug", ""}, true, a.time)
+		return
+	}
+	live, reason := a.current(now)
 	p := fleet[a.index%len(fleet)]
 	if s.h == 45 {
 		p = wideAircraft(p)

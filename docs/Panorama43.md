@@ -1,6 +1,6 @@
-# Panorama 4.3.1
+# Panorama 4.3.2
 
-Am Windows-PC mit angemeldeter GitHub CLI `Pi-Connect-4.3.1.cmd` starten und den kopierten Befehl gleich im Master-Terminal ausführen. Die gesamte Darstellung kommt vom Master. Für gleiche Programmstände danach bei Slaves ab 4.1 `aqua update-all` und nach Abschluss `aqua versions` verwenden. Für ältere Slaves gibt es `Slave-4.3.1-SD.zip` mit dem Verzeichnis `aqua-v431`. Siehe [Installationsablauf](Panorama42.md).
+Am Windows-PC mit angemeldeter GitHub CLI `Pi-Connect-4.3.2.cmd` starten und den kopierten Befehl gleich im Master-Terminal ausführen. Die gesamte Darstellung kommt vom Master. Für gleiche Programmstände danach bei Slaves ab 4.1 `aqua update-all` und nach Abschluss `aqua versions` verwenden. Für ältere Slaves gibt es `Slave-4.3.2-SD.zip` mit dem Verzeichnis `aqua-v432`. Siehe [Installationsablauf](Panorama42.md).
 
 ## Bildschirme
 
@@ -26,3 +26,5 @@ Die Animation verwendet Höhe und Steig- oder Sinkrate. Die 21 Sekunden pro Durc
 ## Flugwiederholungen ab 4.3.1
 
 Der Master zeigt jede ADS-B-Flugkennung einmal pro Besuch. Eine neue Positionsmeldung mit derselben Kennung setzt die Animation nicht erneut in Gang. Nach mehr als 30 Minuten ohne frische Meldung kann dieselbe Kennung wieder erscheinen. Der Speicher gilt je Raster und wird beim Neustart des Renderers geleert. Bei ausgeschöpfter Flugliste bleibt der Bodenverkehr aktiv. Die Flugtafeln warten auf den nächsten Flug. Der Demo-Modus bei fehlenden Daten und das separate Panorama-Ereignis bleiben erhalten.
+
+Seit 4.3.2 zieht der kleine Hintergrundflieger mit Kondensstreifen in allen Flughafenphasen vorbei. Er ist rein dekorativ und hat keinen Einfluss auf die Flugtafel.
